@@ -19,3 +19,7 @@ index.html
 .DS_Store
 .idea/
 .vscode/
+
+# edu-echo-page: assets 下是源模板，不是运行产物
+!edu-echo-page/assets/
+!edu-echo-page/assets/**

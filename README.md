@@ -8,21 +8,32 @@
 | Skill | 说明 |
 |---|---|
 | [bilingual-reading](./bilingual-reading/) | 将英文 PDF（技术书、教程、手册等）转换为逐段中英对照、图片 base64 内嵌、带左侧可折叠目录导航的离线多文件 HTML 阅读版。 |
+| [edu-echo-page](./edu-echo-page/) | 把英文课文做成中学生跟读学习页：中英对照精读 + 单词/短语表 + 点击发声 + 整段朗读与逐句跟读（Web Audio 连播，避免移动端只读第一句）。 |
 
 ## 目录结构
 
 ```
 my-skills/
 ├── README.md
-└── bilingual-reading/
-    ├── SKILL.md                    # Skill 入口（YAML frontmatter + 工作流说明）
+├── bilingual-reading/
+│   ├── SKILL.md                    # Skill 入口（YAML frontmatter + 工作流说明）
+│   ├── scripts/
+│   │   ├── book_theme.py           # 共享页面主题模块（CSS/JS/骨架）
+│   │   ├── extract_assets.py       # 从 PDF 抽图、压缩、转 base64
+│   │   └── fix_braces.py           # 批量修正构建脚本 f-string 花括号
+│   └── references/
+│       ├── style-guide.md          # 页面样式与交互规范
+│       └── troubleshooting.md      # 问题排查与可复用经验
+└── edu-echo-page/
+    ├── SKILL.md                    # Skill 入口（工作流 + 核心规则）
+    ├── assets/
+    │   └── page_template.html      # 学习页模板（含 Web Audio 连播引擎）
     ├── scripts/
-    │   ├── book_theme.py           # 共享页面主题模块（CSS/JS/骨架 + P/LI/CODE/H 等函数）
-    │   ├── extract_assets.py       # 从 PDF 抽图、压缩、转 base64
-    │   └── fix_braces.py           # 批量修正构建脚本 f-string 花括号
+    │   ├── build_audio.py          # 逐句/逐词合成 mp3 并上传，产出 audio_map.json
+    │   └── build_page.py           # content.json + audio_map.json → 自包含 HTML
     └── references/
-        ├── style-guide.md          # 页面样式与交互规范
-        └── troubleshooting.md      # 问题排查与可复用经验
+        ├── player-engine.md        # 播放引擎规范（自动播放策略坑与三级兜底）
+        └── content-guide.md        # content.json 结构、内容处理与交付检查清单
 ```
 
 ## 安装
@@ -43,9 +54,10 @@ frontmatter 中的 `name` 与 `description` 自动判断触发场景。
 
 - Python 3.8+
 - `bilingual-reading` 需要：PyMuPDF（`fitz`）、Pillow
+- `edu-echo-page` 需要：edge-tts（合成美音 mp3），发布时另需 `lark-cli`
 
 ```bash
-pip install PyMuPDF Pillow
+pip install PyMuPDF Pillow edge-tts
 ```
 
 ## 开发与校验

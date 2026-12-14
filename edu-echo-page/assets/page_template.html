@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>英语跟读学习页</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@400;600;700&display=swap">
+<style>
+  :root{
+    --bg:#f5f9fa; --card:#fff; --ink:#1c2b33; --muted:#64748b; --line:#e2ecef;
+    --brand:#0d7d75; --soft:#d8f2ee; --accent:#f97316; --accent-soft:#ffedd5;
+    --green:#15803d; --green-soft:#dcfce7;
+    --shadow:0 6px 22px rgba(20,60,70,.08);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);line-height:1.75;
+    font-family:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:0 18px 70px}
+
+  .hero{background:linear-gradient(135deg,#0d7d75 0%,#0e7490 55%,#1e40af 100%);color:#fff;padding:34px 0 26px}
+  .hero .wrap{padding-bottom:0}
+  .hero .eyebrow{font-size:12px;letter-spacing:.2em;text-transform:uppercase;opacity:.85;margin-bottom:8px}
+  .hero h1{font-size:27px;line-height:1.35;margin-bottom:8px;font-weight:700}
+  .hero .sub{font-size:14.5px;opacity:.93;max-width:660px}
+  .hero .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .hero .chips span{background:rgba(255,255,255,.17);padding:4px 12px;border-radius:999px;font-size:12.5px}
+
+  nav.tabs{position:sticky;top:0;z-index:30;background:rgba(245,249,250,.96);backdrop-filter:blur(6px);
+    display:flex;gap:6px;padding:10px 0;margin-bottom:16px;border-bottom:1px solid var(--line);overflow-x:auto}
+  nav.tabs button{border:1px solid var(--line);background:#fff;color:var(--ink);white-space:nowrap;
+    padding:9px 16px;border-radius:10px;font-size:14.5px;cursor:pointer;transition:.15s;font-family:inherit}
+  nav.tabs button.active{background:var(--brand);border-color:var(--brand);color:#fff}
+  nav.tabs button:hover:not(.active){border-color:var(--brand);color:var(--brand)}
+
+  .view{display:none}
+  .view.active{display:block}
+
+  .part-head{display:flex;align-items:center;gap:10px;margin:26px 0 14px;font-size:19px;font-weight:700;color:var(--brand)}
+  .part-head:first-child{margin-top:4px}
+  .part-head .bar{width:6px;height:20px;border-radius:3px;background:var(--brand)}
+  .part-head small{font-weight:400;color:var(--muted);font-size:13px;margin-left:4px}
+
+  .para{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .p-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .p-tag{font-size:12px;letter-spacing:.08em;color:var(--muted)}
+  .btn-row{display:flex;gap:8px}
+  .act-btn{border:none;padding:6px 13px;border-radius:9px;font-size:13px;cursor:pointer;font-family:inherit;
+    display:inline-flex;align-items:center;gap:5px;transition:.15s}
+  .act-btn.read{background:var(--soft);color:var(--brand)}
+  .act-btn.read:hover,.act-btn.read.playing{background:var(--brand);color:#fff}
+  .act-btn.follow{background:var(--green-soft);color:var(--green)}
+  .act-btn.follow:hover,.act-btn.follow.playing{background:var(--green);color:#fff}
+  .p-en{font-size:17px;line-height:2;font-family:"Noto Serif SC",Georgia,serif}
+  .p-cn{margin-top:10px;font-size:13.5px;color:var(--muted);line-height:1.85;border-left:3px solid var(--line);padding-left:10px}
+
+  .w{background:var(--soft);color:var(--brand);border:none;border-radius:5px;padding:0 5px;margin:0 1px;
+     font:inherit;cursor:pointer;transition:.12s;line-height:1.6}
+  .w:hover{background:var(--brand);color:#fff}
+  .w.ph{background:var(--accent-soft);color:#b45309}
+  .w.ph:hover{background:var(--accent);color:#fff}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:15px 17px;box-shadow:var(--shadow);
+    display:flex;flex-direction:column;gap:5px}
+  .card .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .card .word{font-size:19px;font-weight:700;cursor:pointer;border-bottom:1px dashed transparent}
+  .card .word:hover{color:var(--brand);border-bottom-color:var(--brand)}
+  .card .pos{font-size:11.5px;color:#0e7490;background:#e0f2fe;padding:1px 7px;border-radius:5px;margin-left:6px;vertical-align:2px}
+  .card .phon{font-size:13.5px;color:var(--muted);font-family:Georgia,serif}
+  .card .cn{font-size:14.5px}
+  .card .ex{font-size:12.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:7px;margin-top:3px}
+  .icon-btn{border:none;background:var(--soft);color:var(--brand);width:34px;height:34px;border-radius:50%;
+    cursor:pointer;font-size:15px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;transition:.15s}
+  .icon-btn:hover,.icon-btn.playing{background:var(--brand);color:#fff}
+
+  .p-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:11px}
+  .p-card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px 15px;box-shadow:var(--shadow);
+    display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .p-card .ph{font-size:15.5px;font-weight:600;color:#b45309;cursor:pointer}
+  .p-card .ph:hover{text-decoration:underline}
+  .p-card .pc{font-size:13.5px;color:var(--muted);margin-top:2px}
+
+  .tip{background:#e8f6f4;border-left:4px solid var(--brand);border-radius:12px;padding:13px 17px;margin-top:16px;font-size:13.5px;color:#134e4a}
+  .bar-note{font-size:12.5px;color:var(--muted);margin:6px 0 16px}
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:38px}
+
+  @media (max-width:600px){
+    .hero h1{font-size:21px}
+    .para{padding:15px}
+    .p-en{font-size:16px}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="title"></h1>
+    <p class="sub" id="subtitle"></p>
+    <div class="chips" id="chips"></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="tabs">
+    <button class="active" data-view="lesson">📖 课文精读</button>
+    <button data-view="words">🔤 核心单词</button>
+    <button data-view="phrases">🗣 重点短语</button>
+  </nav>
+
+  <p class="bar-note" id="note"></p>
+
+  <section id="lesson" class="view active">
+    <div id="lessonBody"></div>
+    <div class="tip" id="tip" style="display:none"></div>
+  </section>
+
+  <section id="words" class="view">
+    <div id="wordsBody"></div>
+  </section>
+
+  <section id="phrases" class="view">
+    <div id="phrasesBody"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+const DATA = /*__DATA__*/ null;
+
+/* ================= 音频引擎（在线 mp3 · 逐句连播） =================
+   关键：不要每句 new Audio()。移动端自动播放策略只放行第一个声音，
+   表现为"只读第一句"。用一个 AudioContext 解码后顺序播放。
+   ============================================================== */
+const AC = window.AudioContext || window.webkitAudioContext;
+const CAN_DECODE = !!AC && location.protocol !== 'file:';
+let ctx = null, token = 0, timer = null;
+const bufCache = new Map();
+const liveSources = new Set();
+
+function ensureCtx(){
+  if(!AC) return null;
+  if(!ctx){ try{ ctx = new AC(); }catch(e){ return null; } }
+  if(ctx.state === 'suspended'){ try{ ctx.resume(); }catch(e){} }
+  return ctx;
+}
+
+function stopAll(){
+  token++;
+  clearTimeout(timer);
+  liveSources.forEach(s => { try{ s.stop(); }catch(e){} });
+  liveSources.clear();
+  document.querySelectorAll('.playing').forEach(el => el.classList.remove('playing'));
+}
+
+async function getBuffer(url){
+  if(bufCache.has(url)) return bufCache.get(url);
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('HTTP ' + res.status);
+  const ab = await res.arrayBuffer();
+  const buf = await new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no));
+  bufCache.set(url, buf);
+  return buf;
+}
+
+function playBuffer(buf){
+  return new Promise(resolve => {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    const done = () => { liveSources.delete(src); resolve(); };
+    src.onended = done;
+    liveSources.add(src);
+    try{ src.start(); }catch(e){ done(); }
+  });
+}
+
+function sleep(ms, t){
+  return new Promise(resolve => { timer = setTimeout(() => resolve(t === token), ms); });
+}
+
+async function playOne(url, text, el){
+  stopAll();
+  const t = token;
+  el.classList.add('playing');
+  if(!CAN_DECODE){ legacyOne(url, text, el); return; }
+  try{
+    if(!ensureCtx()) throw new Error('no audio context');
+    const buf = await getBuffer(url);
+    if(t !== token) return;
+    await playBuffer(buf);
+  }catch(err){
+    if(t === token) legacyOne(url, text, el);
+    return;
+  }
+  if(t === token) el.classList.remove('playing');
+}
+
+async function playSeq(par, follow, el){
+  stopAll();
+  const t = token;
+  el.classList.add('playing');
+  if(!CAN_DECODE){ legacySeq(par, follow, el); return; }
+  try{
+    if(!ensureCtx()) throw new Error('no audio context');
+    for(let i = 0; i < par.u.length; i++){
+      if(t !== token) return;
+      const buf = await getBuffer(par.u[i]);
+      if(t !== token) return;
+      if(par.u[i + 1]) getBuffer(par.u[i + 1]).catch(() => {});   // 预取下一句
+      await playBuffer(buf);
+      if(t !== token) return;
+      if(i < par.u.length - 1){
+        const gap = follow ? Math.min(3400, Math.max(900, (par.t[i] || '').length * 48)) : 220;
+        const alive = await sleep(gap, t);
+        if(!alive) return;
+      }
+    }
+  }catch(err){
+    if(t === token) legacySeq(par, follow, el);
+    return;
+  }
+  if(t === token) el.classList.remove('playing');
+}
+
+/* ================= 兜底：单元素 audio / 系统语音 ================= */
+const elAudio = document.createElement('audio');
+elAudio.preload = 'auto';
+elAudio.setAttribute('playsinline', '');
+elAudio.style.display = 'none';
+document.body.appendChild(elAudio);
+
+function speakFallback(text){
+  if(!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US';
+  u.rate = 0.9;
+  const vs = window.speechSynthesis.getVoices() || [];
+  const v = vs.find(x => /en[-_]US/i.test(x.lang) && /aria|jenny|zira|samantha|female/i.test(x.name))
+         || vs.find(x => /en[-_]US/i.test(x.lang));
+  if(v) u.voice = v;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+}
+
+function legacyOne(url, text, el){
+  stopAll();
+  const t = token;
+  el.classList.add('playing');
+  elAudio.onended = () => { if(t === token) el.classList.remove('playing'); };
+  elAudio.onerror = () => { el.classList.remove('playing'); if(text) speakFallback(text); };
+  elAudio.src = url;
+  elAudio.play().catch(() => { el.classList.remove('playing'); if(text) speakFallback(text); });
+}
+
+function legacySeq(par, follow, el){
+  stopAll();
+  const t = token;
+  el.classList.add('playing');
+  let i = 0;
+  const step = () => {
+    if(t !== token) return;
+    if(i >= par.u.length){ el.classList.remove('playing'); return; }
+    const idx = i++;
+    elAudio.onended = () => {
+      const gap = follow ? Math.min(3400, Math.max(900, (par.t[idx] || '').length * 48)) : 220;
+      timer = setTimeout(step, gap);
+    };
+    elAudio.onerror = () => { if(i >= par.u.length) el.classList.remove('playing'); else timer = setTimeout(step, 150); };
+    elAudio.src = par.u[idx];
+    elAudio.play().catch(() => {
+      if(idx === 0){ el.classList.remove('playing'); speakFallback((par.t || []).join(' ')); }
+    });
+  };
+  step();
+}
+
+/* ================= 索引 ================= */
+const PARA = {};
+(DATA.paras || []).forEach(p => PARA[p.id] = DATA.audio.paras[p.id]);
+
+const AUDIO = {};
+Object.keys(DATA.audio.words || {}).forEach(k => AUDIO[k] = { u: DATA.audio.words[k], t: k });
+Object.keys(DATA.audio.phrases || {}).forEach(k => AUDIO[k] = { u: DATA.audio.phrases[k], t: k });
+
+const KEYS = (DATA.words || []).map(w => w.w).concat((DATA.phrases || []).map(p => p.p))
+  .filter(Boolean).sort((a, b) => b.length - a.length);
+const KEY_SET = {};
+KEYS.forEach(k => KEY_SET[k.toLowerCase()] = k);
+const KEY_RE = KEYS.length
+  ? new RegExp('\\b(' + KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\b', 'gi')
+  : null;
+
+function highlight(text){
+  if(!KEY_RE) return text;
+  const inPhrase = {};
+  (DATA.phrases || []).forEach(p => inPhrase[p.p.toLowerCase()] = true);
+  return text.split(KEY_RE).map((seg, i) => {
+    if(i % 2 === 0) return seg;
+    const key = KEY_SET[seg.toLowerCase()];
+    if(!key) return seg;
+    const cls = inPhrase[key.toLowerCase()] ? 'w ph' : 'w';
+    return '<button class="' + cls + '" data-say="' + key.replace(/"/g, '&quot;') + '">' + seg + '</button>';
+  }).join('');
+}
+
+/* ================= 渲染 ================= */
+const M = DATA.meta || {};
+document.getElementById('eyebrow').textContent = M.eyebrow || '';
+document.getElementById('title').textContent = M.title || '';
+document.getElementById('subtitle').textContent = M.subtitle || '';
+document.title = (M.title || '英语跟读学习页') + ' · 中学英语学习资料';
+document.getElementById('chips').innerHTML = (M.chips || []).map(c => '<span>' + c + '</span>').join('');
+document.getElementById('note').textContent = M.note || '点击高亮单词与短语即可发声；「朗读」整段连播，「跟读」每句后留出跟读时间。';
+document.getElementById('footer').textContent = M.footer || '';
+if(M.tip){ const t = document.getElementById('tip'); t.textContent = '💡 ' + M.tip; t.style.display = ''; }
+
+function partHead(part, extra){
+  const p = (DATA.parts || [])[part - 1] || {};
+  return '<div class="part-head"><span class="bar"></span>' + (p.title || ('Part ' + part)) +
+    (p.subtitle ? '<small>' + p.subtitle + '</small>' : '') + (extra || '') + '</div>';
+}
+
+/* 课文 */
+(function(){
+  const box = document.getElementById('lessonBody');
+  const parts = [...new Set((DATA.paras || []).map(p => p.part || 1))].sort((a, b) => a - b);
+  let html = '';
+  parts.forEach(part => {
+    html += partHead(part);
+    (DATA.paras || []).filter(p => (p.part || 1) === part).forEach(p => {
+      const a = DATA.audio.paras[p.id] || { u: [], t: [] };
+      html += '<div class="para">' +
+        '<div class="p-head"><span class="p-tag">' + p.id + ' · ' + a.u.length + ' 句</span>' +
+          '<div class="btn-row">' +
+            '<button class="act-btn read" data-say="' + p.id + '" data-mode="read">🔊 朗读</button>' +
+            '<button class="act-btn follow" data-say="' + p.id + '" data-mode="follow">▶ 跟读</button>' +
+          '</div></div>' +
+        '<p class="p-en">' + highlight(p.en) + '</p>' +
+        '<p class="p-cn">' + (p.cn || '') + '</p></div>';
+    });
+  });
+  box.innerHTML = html;
+})();
+
+/* 单词 */
+(function(){
+  const box = document.getElementById('wordsBody');
+  const ws = DATA.words || [];
+  const parts = [...new Set(ws.map(w => w.part || 1))].sort((a, b) => a - b);
+  let html = '';
+  parts.forEach(part => {
+    html += partHead(part, '<small>' + ws.filter(w => (w.part || 1) === part).length + ' 个</small>');
+    html += '<div class="grid">';
+    ws.filter(w => (w.part || 1) === part).forEach(w => {
+      html += '<div class="card"><div class="top"><div>' +
+        '<span class="word" data-say="' + w.w + '">' + w.w + '</span>' +
+        (w.pos ? '<span class="pos">' + w.pos + '</span>' : '') + '</div>' +
+        '<button class="icon-btn" data-say="' + w.w + '" title="点击发音">🔊</button></div>' +
+        '<div class="phon">' + (w.phon || '') + '</div>' +
+        '<div class="cn">' + (w.cn || '') + '</div>' +
+        (w.ex ? '<div class="ex">' + w.ex + '</div>' : '') + '</div>';
+    });
+    html += '</div>';
+  });
+  box.innerHTML = html;
+})();
+
+/* 短语 */
+(function(){
+  const box = document.getElementById('phrasesBody');
+  const ps = DATA.phrases || [];
+  let html = partHead(1, '<small>' + ps.length + ' 组</small>');
+  html += '<div class="p-list">';
+  ps.forEach(p => {
+    html += '<div class="p-card"><div><div class="ph" data-say="' + p.p + '">' + p.p + '</div>' +
+      '<div class="pc">' + (p.cn || '') + '</div></div>' +
+      '<button class="icon-btn" data-say="' + p.p + '" title="点击发音">🔊</button></div>';
+  });
+  html += '</div>';
+  box.innerHTML = html;
+})();
+
+/* ================= 唯一发声入口：data-say + 事件委托 ================= */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-say]');
+  if(!el) return;
+  e.stopPropagation();
+  const key = el.dataset.say;
+
+  if(PARA[key] && PARA[key].u && PARA[key].u.length){
+    playSeq(PARA[key], el.dataset.mode === 'follow', el);
+    return;
+  }
+  const entry = AUDIO[key];
+  if(entry){ playOne(entry.u, entry.t, el); return; }
+  speakFallback(key);
+});
+
+/* ================= Tab ================= */
+const tabs = document.querySelectorAll('nav.tabs button');
+tabs.forEach(btn => {
+  btn.addEventListener('click', () => {
+    tabs.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(btn.dataset.view).classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+</script>
+</body>
+</html>
