@@ -9,6 +9,7 @@
 |---|---|
 | [bilingual-reading](./bilingual-reading/) | 将英文 PDF（技术书、教程、手册等）转换为逐段中英对照、图片 base64 内嵌、带左侧可折叠目录导航的离线多文件 HTML 阅读版。 |
 | [edu-echo-page](./edu-echo-page/) | 把英文课文做成中学生跟读学习页：中英对照精读 + 单词/短语表 + 点击发声 + 整段朗读与逐句跟读（Web Audio 连播，避免移动端只读第一句）。 |
+| [md2ppthtml](./md2ppthtml/) | 把 Markdown 长文提炼成单个 HTML 文件的咨询风 PPT Deck：16:9 / 1920×1080 / SVG 结构图 / 翻页缩放页脚页码齐备，交付前有硬质检脚本把关。 |
 
 ## 目录结构
 
@@ -36,6 +37,23 @@ my-skills/
         └── content-guide.md        # content.json 结构、内容处理与交付检查清单
 ```
 
+`md2ppthtml` 的目录结构：
+
+```
+md2ppthtml/
+├── SKILL.md                        # Skill 入口（四条硬约束 + 五步工作流 + 边界）
+├── assets/
+│   ├── deck-template.html          # 单文件 deck 引擎（1920×1080 自适应缩放/翻页/页脚页码）
+│   └── skeletons.html              # L1–L11 页面原型片段（封面/结论/对比/流程/象限/时间线…）
+├── scripts/
+│   └── check_deck.py               # 交付前硬质检（自包含、画布、页数、交互、密度）
+└── references/
+    ├── layout-playbook.md          # 文章类型 → 版式原型路由 + 每原型硬规格
+    ├── prompt-patterns.md          # 可复用触发句 + 应拒绝/改道清单
+    ├── quality-checklist.md        # A 组硬检 + B 组人工检
+    └── examples.md                 # 输入 → 输出页序对照、错误示范
+```
+
 ## 安装
 
 将需要的 Skill 目录复制到 Agent 的用户 Skill 目录（路径以 `workspace/.user_skills`
@@ -55,6 +73,7 @@ frontmatter 中的 `name` 与 `description` 自动判断触发场景。
 - Python 3.8+
 - `bilingual-reading` 需要：PyMuPDF（`fitz`）、Pillow
 - `edu-echo-page` 需要：edge-tts（合成美音 mp3），发布时另需 `lark-cli`
+- `md2ppthtml` 无第三方依赖（质检脚本只用 Python 标准库），产物需用浏览器打开演示
 
 ```bash
 pip install PyMuPDF Pillow edge-tts
