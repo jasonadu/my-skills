@@ -1,3 +1,6 @@
+# Node
+node_modules/
+
 # Python
 __pycache__/
 *.py[cod]
@@ -27,3 +30,7 @@ index.html
 # md2ppthtml: assets 下是 deck 模板与页面原型库，不是运行产物
 !md2ppthtml/assets/
 !md2ppthtml/assets/**
+
+# md-book-index: assets 下是页面模板，不是运行产物
+!md-book-index/assets/
+!md-book-index/assets/**

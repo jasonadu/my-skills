@@ -10,6 +10,7 @@
 | [bilingual-reading](./bilingual-reading/) | 将英文 PDF（技术书、教程、手册等）转换为逐段中英对照、图片 base64 内嵌、带左侧可折叠目录导航的离线多文件 HTML 阅读版。 |
 | [edu-echo-page](./edu-echo-page/) | 把英文课文做成中学生跟读学习页：中英对照精读 + 单词/短语表 + 点击发声 + 整段朗读与逐句跟读（Web Audio 连播，避免移动端只读第一句）。 |
 | [md2ppthtml](./md2ppthtml/) | 把 Markdown 长文提炼成单个 HTML 文件的咨询风 PPT Deck：16:9 / 1920×1080 / SVG 结构图 / 翻页缩放页脚页码齐备，交付前有硬质检脚本把关。 |
+| [md-book-index](./md-book-index/) | 把一整个 Markdown 文件夹（课程 / 专栏 / 书稿）构建成单个自包含 `index.html` 阅读站：分组书架、全文搜索、带目录的阅读视图、代码复制、明暗主题、字号调节，自动关联同名 PDF / MP3，并带 headless 浏览器验证脚本。 |
 
 ## 目录结构
 
@@ -54,6 +55,24 @@ md2ppthtml/
     └── examples.md                 # 输入 → 输出页序对照、错误示范
 ```
 
+`md-book-index` 的目录结构：
+
+```
+md-book-index/
+├── SKILL.md                        # Skill 入口（工作流 + 配置 reference + 故障排查表）
+├── package.json / package-lock.json # 仅依赖 marked@12.0.2（构建期）
+├── scripts/
+│   ├── survey.js                   # 扫源文件夹：文件数、字数、H1/释题/表格/代码块统计
+│   ├── build.js                    # 配置 + Markdown → 单个 index.html
+│   └── verify.js                   # headless Chromium + CDP，21 项功能与移动端检查
+├── assets/
+│   └── template.html               # 阅读站模板（书架 / 搜索 / 目录 / 主题 / 字号 / 音频坞）
+├── presets/
+│   └── agent-design-patterns.json   # 51 篇课程的真实配置，也是完整 schema 样例
+└── references/
+    └── process-notes.md            # 原始调研数据、分架决策与踩坑记录
+```
+
 ## 安装
 
 将需要的 Skill 目录复制到 Agent 的用户 Skill 目录（路径以 `workspace/.user_skills`
@@ -74,9 +93,11 @@ frontmatter 中的 `name` 与 `description` 自动判断触发场景。
 - `bilingual-reading` 需要：PyMuPDF（`fitz`）、Pillow
 - `edu-echo-page` 需要：edge-tts（合成美音 mp3），发布时另需 `lark-cli`
 - `md2ppthtml` 无第三方依赖（质检脚本只用 Python 标准库），产物需用浏览器打开演示
+- `md-book-index` 需要：Node.js ≥ 18（`verify.js` 需 ≥ 22），构建前在该目录执行一次 `npm install`（安装 `marked@12.0.2`），验证需要本机 Chromium / Edge / Chrome
 
 ```bash
 pip install PyMuPDF Pillow edge-tts
+cd md-book-index && npm install          # 仅 md-book-index 需要
 ```
 
 ## 开发与校验
