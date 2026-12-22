@@ -1,0 +1,251 @@
+<!--
+  md2ppthtml · 版式原型片段库
+  用法：从下面按需复制一整块 section.slide，粘贴进 deck-template.html 的 #deck 内，
+  替换中文文案即可。所有 class 已在 deck-template.html 的 <style> 中定义，不要新增内联样式做版式微调。
+  每个片段都遵守：一页一事、标题是动作式结论、相邻页不得重复同一原型。
+  原型总览与选型规则见 references/layout-playbook.md。
+-->
+
+<!-- ========== L1 封面（咨询风主视觉） ========== -->
+<section class="slide cover">
+  <div class="cover-wrap">
+    <div class="kicker">ARCHITECTURE REVIEW / 2026-07</div>
+    <h1>L2 缓存分层改造<br>先定命中率门槛，再谈分层</h1>
+    <div class="sub">面向业务方的评审讲解：结论、取舍、落地节奏</div>
+    <div class="meta"><span>讲者 · 李工</span><span>场景 · 架构评审</span><span>页数 · 11</span></div>
+  </div>
+</section>
+
+<!-- ========== L2 结论先行（金字塔） ========== -->
+<section class="slide">
+  <div class="slide-head">
+    <div class="kicker">核心结论</div>
+    <h1 class="title">把命中率提到 <em>92%</em>，比换缓存中间件更划算</h1>
+    <div class="lead">三个论据支撑这个判断，任何一条不成立则方案需回退。</div>
+  </div>
+  <div class="content">
+    <div class="grid-3">
+      <div class="card accent"><div class="card-h"><span class="num">01</span>成本</div><p>命中率每提升 10 个百分点，回源带宽下降约 38%，无需扩容集群。</p></div>
+      <div class="card"><div class="card-h"><span class="num">02</span>风险</div><p>改造局限在缓存层，业务代码零侵入，可灰度回滚。</p></div>
+      <div class="card"><div class="card-h"><span class="num">03</span>节奏</div><p>四阶段两周内上线，每阶段有可度量的退出条件。</p></div>
+    </div>
+    <div class="pull">判断标准：命中率 &lt; 85% 时，分层改造优先级低于直接扩容。</div>
+  </div>
+</section>
+
+<!-- ========== L3 对比（表格，含好坏标注） ========== -->
+<section class="slide">
+  <div class="slide-head">
+    <div class="kicker">方案对比</div>
+    <h1 class="title">三个候选方案，只有一个满足全部约束</h1>
+  </div>
+  <div class="content">
+    <table class="deck-table">
+      <tr><th style="width:20%">方案</th><th>优势</th><th>不满足的约束</th><th style="width:16%">结论</th></tr>
+      <tr><td>直接扩容</td><td>当天可上线</td><td class="is-bad">成本线性上升，治标不治本</td><td>不采用</td></tr>
+      <tr><td>换中间件</td><td>性能上限高</td><td class="is-bad">需业务改造，排期 6 周</td><td>不采用</td></tr>
+      <tr><td>L2 分层改造</td><td>零侵入、可灰度</td><td class="is-good">无</td><td class="is-good">采用</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ========== L4 Before / After 双栏 ========== -->
+<section class="slide">
+  <div class="slide-head">
+    <div class="kicker">现状 → 目标</div>
+    <h1 class="title">把单层命中率漏斗修成三层</h1>
+  </div>
+  <div class="content">
+    <div class="grid-2">
+      <div class="card"><div class="card-h"><span class="num">BEFORE</span>单层缓存</div>
+        <p>L1 命中 61% → 回源 39%，峰值 QPS 打到数据库 1.8 万。<br><br>扩容只能等比例摊薄，成本与流量同步增长。</p></div>
+      <div class="card accent"><div class="card-h"><span class="num">AFTER</span>L1 + L2 分层</div>
+        <p>L1 命中 61%，L2 再吃 31% → 合计 92%，回源降至 8%。<br><br>数据库峰值 QPS 回落到 4200。</p></div>
+    </div>
+    <div class="body-text">关键不是“加了缓存”，而是把 L2 放在 <b>热点判定之后、回源之前</b>这一唯一位置。</div>
+  </div>
+</section>
+
+<!-- ========== L5 核心公式（工程化表达） ========== -->
+<section class="slide">
+  <div class="slide-head">
+    <div class="kicker">核心公式</div>
+    <h1 class="title">这条链路可以用一行公式说完</h1>
+  </div>
+  <div class="content">
+    <div class="formula">
+      回源量 = 总请求 × (1 − 命中率<sub>L1</sub>) × (1 − 命中率<sub>L2</sub>)<br>
+      <span class="op">⇒</span> 达标条件：(1 − 0.61) × (1 − 0.80) = 0.078 &lt; 0.10
+    </div>
+    <div class="grid-3">
+      <div class="card"><div class="card-h">L1 命中率</div><p>由命中率监控直接读出，61%</p></div>
+      <div class="card"><div class="card-h">L2 命中率</div><p>L2 容量与淘汰策略的函数，需 ≥ 78%</p></div>
+      <div class="card accent"><div class="card-h">门槛</div><p>回源占比 10%，低于此改造不启动</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== L6 流程 / 漏斗（SVG 横向流程） ========== -->
+<section class="slide">
+  <div class="slide-head">
+    <div class="kicker">流程</div>
+    <h1 class="title">请求经过四道关口，只有 8% 落到数据库</h1>
+  </div>
+  <div class="content">
+    <div class="figure">
+      <svg viewBox="0 0 1600 520" width="1600" height="520">
+        <defs><marker id="a2" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#C08A3E"/></marker></defs>
+        <rect x="10" y="140" width="330" height="240" fill="#F4F6F8" stroke="#D6DEE4"/>
+        <text x="40" y="235" class="svg-label" font-weight="700">入口 · 100%</text>
+        <text x="40" y="280" class="svg-small">统一接入层打标</text>
+        <line x1="350" y1="260" x2="408" y2="260" stroke="#C08A3E" stroke-width="2" marker-end="url(#a2)"/>
+        <rect x="418" y="140" width="330" height="240" fill="#F4F6F8" stroke="#D6DEE4"/>
+        <text x="448" y="235" class="svg-label" font-weight="700">L1 · 命中 61%</text>
+        <text x="448" y="280" class="svg-small">本地进程内缓存</text>
+        <line x1="758" y1="260" x2="816" y2="260" stroke="#C08A3E" stroke-width="2" marker-end="url(#a2)"/>
+        <rect x="826" y="140" width="330" height="240" fill="#12324D"/>
+        <text x="856" y="235" class="svg-label-light" font-weight="700">L2 · 再命中 31%</text>
+        <text x="856" y="280" class="svg-small" fill="#C9D6DF">分布式缓存 + 热点识别</text>
+        <line x1="1166" y1="260" x2="1224" y2="260" stroke="#C08A3E" stroke-width="2" marker-end="url(#a2)"/>
+        <rect x="1234" y="140" width="350" height="240" fill="#F6EEE2" stroke="#E4D2B6"/>
+        <text x="1264" y="235" class="svg-label" font-weight="700">回源 · 8%</text>
+        <text x="1264" y="280" class="svg-small">数据库 QPS 4200</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ========== L7 象限矩阵（二维权衡） ========== -->
+<section class="slide">
+  <div class="slide-head">
+    <div class="kicker">权衡</div>
+    <h1 class="title">按“改造量 × 收益”分四类，只做右上</h1>
+  </div>
+  <div class="content">
+    <div class="figure">
+      <svg viewBox="0 0 1400 560" width="1400" height="560">
+        <line x1="140" y1="500" x2="1330" y2="500" stroke="#45606F" stroke-width="2"/>
+        <line x1="140" y1="500" x2="140" y2="40" stroke="#45606F" stroke-width="2"/>
+        <text x="700" y="548" class="svg-small">改造量 →</text>
+        <text x="60" y="40" class="svg-small">收益 ↑</text>
+        <rect x="160" y="60" width="560" height="410" fill="#F6EEE2" stroke="#E4D2B6"/>
+        <text x="190" y="105" class="svg-label" font-weight="700">先做 · 高收益低改造</text>
+        <text x="190" y="140" class="svg-small">L2 热点表、Key 收敛</text>
+        <rect x="740" y="60" width="570" height="410" fill="#F4F6F8" stroke="#D6DEE4"/>
+        <text x="770" y="105" class="svg-label" font-weight="700">后做 · 高收益高改造</text>
+        <text x="770" y="140" class="svg-small">一致性协议改造</text>
+        <rect x="160" y="300" width="560" height="180" fill="#FAFBFC" stroke="#E9EEF2"/>
+        <text x="190" y="350" class="svg-label">暂缓 · 低收益低改造</text>
+        <rect x="740" y="300" width="570" height="180" fill="#FAFBFC" stroke="#E9EEF2"/>
+        <text x="770" y="350" class="svg-label">不做 · 低收益高改造</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ========== L8 时间线 / 路线图 ========== -->
+<section class="slide">
+  <div class="slide-head">
+    <div class="kicker">落地节奏</div>
+    <h1 class="title">四周上线，每阶段都有可回滚的退出条件</h1>
+  </div>
+  <div class="content">
+    <div class="figure">
+      <svg viewBox="0 0 1600 620" width="1600" height="620">
+        <line x1="80" y1="120" x2="1560" y2="120" stroke="#D6DEE4" stroke-width="3"/>
+        <!-- 阶段卡片：已完成 navy，待执行 accent -->
+        <g>
+          <circle cx="300" cy="120" r="14" fill="#12324D"/>
+          <rect x="90" y="190" width="420" height="300" fill="#F4F6F8" stroke="#D6DEE4"/>
+          <text x="120" y="248" class="svg-label" font-weight="700">W1 · 灰度验证</text>
+          <text x="120" y="292" class="svg-small">灰度 5% 流量</text>
+          <text x="120" y="326" class="svg-small">看命中率是否守住 61%</text>
+          <line x1="120" y1="352" x2="480" y2="352" stroke="#D6DEE4"/>
+          <text x="120" y="392" class="svg-small">退出条件：命中率不低于 58%</text>
+        </g>
+        <g>
+          <circle cx="700" cy="120" r="14" fill="#12324D"/>
+          <rect x="490" y="190" width="420" height="300" fill="#F4F6F8" stroke="#D6DEE4"/>
+          <text x="520" y="248" class="svg-label" font-weight="700">W2 · L1 重构</text>
+          <text x="520" y="292" class="svg-small">进程内缓存换实现</text>
+          <text x="520" y="326" class="svg-small">业务零改动</text>
+          <line x1="520" y1="352" x2="880" y2="352" stroke="#D6DEE4"/>
+          <text x="520" y="392" class="svg-small">退出条件：P99 延迟不劣化</text>
+        </g>
+        <g>
+          <circle cx="1100" cy="120" r="14" fill="#C08A3E"/>
+          <rect x="890" y="190" width="420" height="300" fill="#F6EEE2" stroke="#E4D2B6"/>
+          <text x="920" y="248" class="svg-label" font-weight="700">W3 · L2 上线</text>
+          <text x="920" y="292" class="svg-small">分布式缓存 + 热点识别</text>
+          <text x="920" y="326" class="svg-small">命中率需 ≥ 78%</text>
+          <line x1="920" y1="352" x2="1280" y2="352" stroke="#E4D2B6"/>
+          <text x="920" y="392" class="svg-small">退出条件：回源低于 12%</text>
+        </g>
+        <g>
+          <circle cx="1500" cy="120" r="14" fill="#C08A3E"/>
+          <rect x="1290" y="190" width="270" height="300" fill="#F6EEE2" stroke="#E4D2B6"/>
+          <text x="1320" y="248" class="svg-label" font-weight="700">W4 · 收尾</text>
+          <text x="1320" y="292" class="svg-small">回源压到 8%</text>
+          <text x="1320" y="326" class="svg-small">容量预算复核</text>
+        </g>
+        <text x="80" y="560" class="svg-small">灰色阶段已完成，金色阶段待执行；每个阶段都有数值化退出条件，未达标即回滚。</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ========== L9 数字墙（KPI） ========== -->
+<section class="slide">
+  <div class="slide-head">
+    <div class="kicker">成效</div>
+    <h1 class="title">四个指标同时转好，成本没有上升</h1>
+  </div>
+  <div class="content">
+    <div class="grid-4">
+      <div class="kpi"><div class="kpi-num">92<span>%</span></div><div class="kpi-label">整体命中率<br>改造前 61%</div></div>
+      <div class="kpi"><div class="kpi-num">8<span>%</span></div><div class="kpi-label">回源占比<br>改造前 39%</div></div>
+      <div class="kpi"><div class="kpi-num">4200</div><div class="kpi-label">数据库峰值 QPS<br>改造前 18000</div></div>
+      <div class="kpi"><div class="kpi-num">0<span>次</span></div><div class="kpi-label">业务代码改动<br>零侵入</div></div>
+    </div>
+    <div class="pull">结论：预算不变的情况下把容量问题变成了命中率问题。</div>
+  </div>
+</section>
+
+<!-- ========== L10 风险 / 待决策清单 ========== -->
+<section class="slide">
+  <div class="slide-head">
+    <div class="kicker">风险与待决策</div>
+    <h1 class="title">三个风险已有对策，两件事需要今天拍板</h1>
+  </div>
+  <div class="content">
+    <table class="deck-table">
+      <tr><th style="width:26%">事项</th><th>影响</th><th style="width:34%">对策 / 需要谁决定</th></tr>
+      <tr><td>L2 容量不足</td><td>命中率回落至 70%，回源 15%</td><td>预留 1.5 倍冗余容量</td></tr>
+      <tr><td>缓存一致性延迟</td><td>最长 200ms 脏读</td><td class="is-bad">需业务方确认可接受</td></tr>
+      <tr><td>热点 Key 打散</td><td>单节点被打穿</td><td>本地合并 + 逻辑过期</td></tr>
+    </table>
+    <div class="body-text"><b>待拍板：</b>① 是否接受 200ms 脏读窗口；② W3 是否允许占用一次发布窗口。</div>
+  </div>
+</section>
+
+<!-- ========== L11 收尾 / 行动号召 ========== -->
+<section class="slide dark">
+  <div class="slide-head">
+    <div class="kicker">下一步</div>
+    <h1 class="title">今天只定两件事，其余按节奏推进</h1>
+  </div>
+  <div class="content">
+    <div class="grid-2">
+      <div class="card" style="background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18)">
+        <div class="card-h" style="color:#fff">1 · 确认脏读窗口</div>
+        <p style="color:#C9D6DF">业务方今天内回复可接受阈值，超过 200ms 需回退方案。</p>
+      </div>
+      <div class="card" style="background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18)">
+        <div class="card-h" style="color:#fff">2 · 锁定 W3 发布窗口</div>
+        <p style="color:#C9D6DF">运维排期确认后，L2 上线进入执行。</p>
+      </div>
+    </div>
+    <div class="pull" style="color:#fff">方案全文与监控看板见附录，需要现场回答的问题留在这里。</div>
+  </div>
+</section>

@@ -23,3 +23,7 @@ index.html
 # edu-echo-page: assets 下是源模板，不是运行产物
 !edu-echo-page/assets/
 !edu-echo-page/assets/**
+
+# md2ppthtml: assets 下是 deck 模板与页面原型库，不是运行产物
+!md2ppthtml/assets/
+!md2ppthtml/assets/**

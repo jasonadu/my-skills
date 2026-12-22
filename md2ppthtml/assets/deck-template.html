@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>DECK_TITLE</title>
+<!--
+  md2ppthtml 交付模板（单文件 deck 引擎）
+  用法：复制本文件为输出 .html，替换 title 标签、#deck 的 data-title，以及每个 section.slide 的正文内容。
+  - 画布固定 1920×1080（16:9），由 JS 自动等比缩放适配窗口，不要改宽度。
+  - 翻页：→ / ← / 空格 / PageUp / PageDown / 点击右左半屏 / 滚轮
+  - 缩放：+ / - / 0（重置）
+  - 页脚页码：由脚本自动注入，无需手写
+  - 版式原型：见同目录 skeletons.html；路由规则见 references/layout-playbook.md
+-->
+<style>
+  :root{
+    --ink:#0E2438;          /* 主文字/深底 */
+    --ink-2:#45606F;        /* 次级文字 */
+    --ink-3:#7C909C;        /* 注释 */
+    --paper:#FFFFFF;
+    --paper-2:#F4F6F8;
+    --paper-3:#E9EEF2;
+    --line:#D6DEE4;
+    --accent:#C08A3E;       /* 咨询金：结论/强调 */
+    --accent-soft:#F6EEE2;
+    --navy:#12324D;
+    --ok:#2E7D64; --warn:#B4543A;
+    --radius:0px;
+    --pad-x:110px; --pad-y:78px;
+    --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#0B141C;font-family:var(--font);-webkit-font-smoothing:antialiased}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #deck{position:relative;width:1920px;height:1080px;transform-origin:center center;background:var(--paper);
+        box-shadow:0 30px 80px rgba(0,0,0,.45);overflow:hidden}
+
+  /* ---------- 幻灯片容器 ---------- */
+  .slide{position:absolute;inset:0;padding:var(--pad-y) var(--pad-x) 96px;background:var(--paper);
+         display:none;flex-direction:column;color:var(--ink)}
+  .slide.active{display:flex}
+  .slide.dark{background:var(--navy);color:#fff}
+  .slide.dark .kicker{color:var(--accent)}
+  .slide.dark .lead,.slide.dark .body-text{color:#D8E2EA}
+
+  /* ---------- 页头 ---------- */
+  .kicker{font-size:19px;letter-spacing:.16em;color:var(--accent);font-weight:600;text-transform:uppercase;
+          display:flex;align-items:center;gap:14px}
+  .kicker::before{content:"";width:38px;height:2px;background:var(--accent);display:block}
+  h1.title{font-size:54px;line-height:1.24;font-weight:700;letter-spacing:.01em;margin-top:20px;max-width:1500px}
+  h1.title em{font-style:normal;color:var(--accent);border-bottom:6px solid var(--accent-soft);padding-bottom:2px}
+  .lead{font-size:25px;line-height:1.6;color:var(--ink-2);margin-top:18px;max-width:1380px}
+  .slide-head{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:40px}
+  .slide.dark .slide-head{border-color:rgba(255,255,255,.16)}
+
+  /* ---------- 内容区 ---------- */
+  .content{flex:1;min-height:0;display:flex;flex-direction:column;gap:26px;justify-content:center}
+  .content.top{justify-content:flex-start}
+  .body-text{font-size:23px;line-height:1.75;color:var(--ink-2)}
+  .body-text b,.body-text strong{color:var(--ink)}
+  .row{display:flex;gap:28px}
+  .col{flex:1;min-width:0}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+  .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+
+  /* 卡片 */
+  .card{background:var(--paper-2);border:1px solid var(--line);padding:32px 34px}
+  .card .card-h{font-size:21px;font-weight:700;color:var(--ink);margin-bottom:12px;display:flex;gap:10px;align-items:baseline}
+  .card .card-h .num{color:var(--accent);font-family:var(--mono);font-size:18px}
+  .card p{font-size:21px;line-height:1.7;color:var(--ink-2)}
+  .card.accent{background:var(--accent-soft);border-color:#E4D2B6}
+  .card.navy{background:var(--navy);border-color:var(--navy)}
+  .card.navy .card-h,.card.navy p{color:#fff}
+
+  /* 表格 */
+  table.deck-table{width:100%;border-collapse:collapse;font-size:22px}
+  .deck-table th{background:var(--navy);color:#fff;font-weight:600;text-align:left;padding:22px 24px;font-size:20px;letter-spacing:.04em}
+  .deck-table td{padding:24px 24px;border-bottom:1px solid var(--line);color:var(--ink-2);line-height:1.5;vertical-align:top}
+  .deck-table tr:nth-child(even) td{background:#FAFBFC}
+  .deck-table td:first-child{color:var(--ink);font-weight:600}
+  .deck-table .is-bad{color:var(--warn)}
+  .deck-table .is-good{color:var(--ok);font-weight:600}
+
+  /* 数字墙 */
+  .kpi{text-align:left}
+  .kpi .kpi-num{font-size:66px;font-weight:700;color:var(--navy);line-height:1;font-family:var(--mono);letter-spacing:-.02em}
+  .kpi .kpi-num span{font-size:28px;color:var(--accent);margin-left:4px}
+  .kpi .kpi-label{font-size:20px;color:var(--ink-2);margin-top:12px;line-height:1.5}
+
+  /* 公式页 */
+  .formula{background:var(--navy);color:#fff;padding:44px 52px;font-family:var(--mono);font-size:30px;line-height:1.85}
+  .formula .op{color:var(--accent)}
+
+  /* 引言/结论块 */
+  .pull{font-size:34px;line-height:1.55;font-weight:600;color:var(--ink);border-left:6px solid var(--accent);padding-left:28px}
+  .tag{display:inline-block;font-size:17px;padding:5px 12px;border:1px solid var(--line);color:var(--ink-2);background:#fff}
+  .tag.hot{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+  /* SVG 结构图容器 */
+  .figure{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+  .figure svg{width:100%;height:auto;max-height:100%}
+  .svg-label{font-family:var(--font);font-size:20px;fill:var(--ink)}
+  .svg-label-light{font-family:var(--font);font-size:20px;fill:#fff}
+  .svg-small{font-family:var(--font);font-size:16px;fill:var(--ink-3)}
+
+  /* 页脚（脚本注入） */
+  .slide-foot{position:absolute;left:var(--pad-x);right:var(--pad-x);bottom:38px;display:flex;justify-content:space-between;
+              align-items:center;font-size:17px;color:var(--ink-3);letter-spacing:.06em;border-top:1px solid var(--line);padding-top:14px}
+  .slide.dark .slide-foot{color:rgba(255,255,255,.55);border-color:rgba(255,255,255,.14)}
+  .slide-foot .foot-page{font-family:var(--mono);color:var(--ink-2)}
+  .slide.dark .slide-foot .foot-page{color:var(--accent)}
+
+  /* 封面 */
+  .slide.cover{padding:0}
+  .cover-wrap{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 130px;color:#fff;background:var(--navy)}
+  .cover-wrap::after{content:"";position:absolute;right:-160px;top:-160px;width:760px;height:760px;border:1px solid rgba(192,138,62,.35);border-radius:50%}
+  .cover-wrap::before{content:"";position:absolute;right:-40px;bottom:-220px;width:520px;height:520px;background:rgba(192,138,62,.10);border-radius:50%}
+  .cover .kicker{color:var(--accent)}
+  .cover h1{font-size:82px;line-height:1.15;font-weight:700;margin:26px 0 30px;max-width:1300px;position:relative;z-index:1}
+  .cover .sub{font-size:27px;color:#C9D6DF;line-height:1.6;max-width:1100px;position:relative;z-index:1}
+  .cover .meta{margin-top:64px;font-size:19px;color:#8FA5B4;letter-spacing:.08em;display:flex;gap:34px;position:relative;z-index:1}
+
+  /* HUD */
+  #hud{position:fixed;right:22px;bottom:16px;font-size:12px;color:rgba(255,255,255,.30);pointer-events:none;font-family:var(--mono);letter-spacing:.08em;user-select:none}
+  #bar{position:fixed;left:0;top:0;height:3px;background:var(--accent);width:0;transition:width .25s ease;z-index:9}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage">
+  <div id="deck" data-title="DECK_TITLE">
+
+    <!-- ① 封面 -->
+    <section class="slide cover">
+      <div class="cover-wrap">
+        <div class="kicker">DOCUMENT / 2026</div>
+        <h1>把长文炼成<br>可讲解的决策页</h1>
+        <div class="sub">副标题：一句话说清这份 Deck 要让听众做什么决定</div>
+        <div class="meta"><span>讲者 · XXX</span><span>场景 · 架构评审</span><span>页数 · 00</span></div>
+      </div>
+    </section>
+
+    <!-- ② 对比页 -->
+    <section class="slide">
+      <div class="slide-head">
+        <div class="kicker">约束对比</div>
+        <h1 class="title">先定<em>交付约束</em>，再谈视觉风格</h1>
+        <div class="lead">没有硬约束的“咨询风”只是配色滤镜。</div>
+      </div>
+      <div class="content">
+        <table class="deck-table">
+          <tr><th style="width:22%">维度</th><th style="width:39%">无约束做法</th><th>md2ppthtml 做法</th></tr>
+          <tr><td>内容形态</td><td class="is-bad">长文复述 / 手工贴片</td><td class="is-good">提炼公式、框架、对比、结论</td></tr>
+          <tr><td>交付物</td><td class="is-bad">多文件主题工程或临时 PPT</td><td class="is-good">单个完整 HTML</td></tr>
+          <tr><td>视觉</td><td class="is-bad">依赖个人审美</td><td class="is-good">16:9 / 1920×1080 / SVG / 固定栅格</td></tr>
+          <tr><td>讲解可用性</td><td class="is-bad">难翻页、难投屏</td><td class="is-good">翻页、缩放、页脚页码齐备</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- ③ 流程页（SVG） -->
+    <section class="slide">
+      <div class="slide-head">
+        <div class="kicker">流程</div>
+        <h1 class="title">四步把文章变成 Deck</h1>
+      </div>
+      <div class="content">
+        <div class="figure">
+          <svg viewBox="0 0 1600 420" width="1600" height="420">
+            <defs>
+              <marker id="arw" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+                <path d="M0,0 L10,5 L0,10 z" fill="#C08A3E"/>
+              </marker>
+            </defs>
+            <g>
+              <rect x="10" y="120" width="340" height="170" fill="#F4F6F8" stroke="#D6DEE4"/>
+              <text x="40" y="175" class="svg-label" font-weight="700">1 · 结构识别</text>
+              <text x="40" y="212" class="svg-small">找出论点、论据、判断标准</text>
+              <text x="40" y="240" class="svg-small">输出每页一句话结论</text>
+
+              <line x1="360" y1="205" x2="418" y2="205" stroke="#C08A3E" stroke-width="2" marker-end="url(#arw)"/>
+
+              <rect x="428" y="120" width="340" height="170" fill="#F4F6F8" stroke="#D6DEE4"/>
+              <text x="458" y="175" class="svg-label" font-weight="700">2 · 版式路由</text>
+              <text x="458" y="212" class="svg-small">公式 / 对比 / 流程 / 象限</text>
+              <text x="458" y="240" class="svg-small">相邻页不得同版式</text>
+
+              <line x1="778" y1="205" x2="836" y2="205" stroke="#C08A3E" stroke-width="2" marker-end="url(#arw)"/>
+
+              <rect x="846" y="120" width="340" height="170" fill="#12324D"/>
+              <text x="876" y="175" class="svg-label-light" font-weight="700">3 · 单文件生成</text>
+              <text x="876" y="212" class="svg-small" fill="#C9D6DF">一个 HTML、多页 section</text>
+              <text x="876" y="240" class="svg-small" fill="#C9D6DF">SVG 主视觉 + 页脚页码</text>
+
+              <line x1="1196" y1="205" x2="1254" y2="205" stroke="#C08A3E" stroke-width="2" marker-end="url(#arw)"/>
+
+              <rect x="1264" y="120" width="320" height="170" fill="#F6EEE2" stroke="#E4D2B6"/>
+              <text x="1294" y="175" class="svg-label" font-weight="700">4 · 质检门禁</text>
+              <text x="1294" y="212" class="svg-small">checklist 不过不交付</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+<div id="hud">← →  ·  + −  ·  0  ·  F</div>
+
+<script>
+(function(){
+  var deck = document.getElementById('deck');
+  var slides = Array.prototype.slice.call(deck.querySelectorAll('.slide'));
+  var cur = 0, zoom = 1, title = deck.getAttribute('data-title') || document.title;
+
+  // 自动注入页脚页码
+  slides.forEach(function(s, i){
+    if (s.hasAttribute('data-nofoot') || s.classList.contains('cover')) return;
+    var f = document.createElement('div');
+    f.className = 'slide-foot';
+    f.innerHTML = '<span class="foot-title">' + title + '</span>' +
+                  '<span class="foot-page">' + String(i + 1).padStart(2, '0') + ' / ' + String(slides.length).padStart(2, '0') + '</span>';
+    s.appendChild(f);
+  });
+
+  function fit(){
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080) * zoom;
+    deck.style.transform = 'scale(' + s + ')';
+  }
+
+  function go(i){
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach(function(s, k){ s.classList.toggle('active', k === cur); });
+    document.getElementById('bar').style.width = ((cur + 1) / slides.length * 100) + '%';
+    if (location.hash !== '#' + (cur + 1)) history.replaceState(null, '', '#' + (cur + 1));
+  }
+
+  function keys(e){
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'ArrowDown' || k === ' ' || k === 'PageDown') { go(cur + 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp') { go(cur - 1); e.preventDefault(); }
+    else if (k === 'Home') { go(0); }
+    else if (k === 'End') { go(slides.length - 1); }
+    else if (k === '+' || k === '=') { zoom = Math.min(2, zoom + 0.1); fit(); }
+    else if (k === '-' || k === '_') { zoom = Math.max(0.5, zoom - 0.1); fit(); }
+    else if (k === '0') { zoom = 1; fit(); }
+    else if (k === 'f' || k === 'F') {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+    }
+  }
+
+  window.addEventListener('keydown', keys);
+  window.addEventListener('resize', fit);
+  deck.addEventListener('click', function(e){
+    var r = deck.getBoundingClientRect();
+    if (e.clientX - r.left > r.width / 2) go(cur + 1); else go(cur - 1);
+  });
+  window.addEventListener('wheel', function(e){
+    if (Math.abs(e.deltaY) < 12) return;
+    go(cur + (e.deltaY > 0 ? 1 : -1));
+  }, { passive: true });
+
+  var start = parseInt((location.hash || '#1').slice(1), 10);
+  fit(); go(isNaN(start) ? 0 : start - 1);
+})();
+</script>
+</body>
+</html>
