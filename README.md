@@ -8,6 +8,7 @@
 | Skill | 说明 |
 |---|---|
 | [bilingual-reading](./bilingual-reading/) | 将英文 PDF（技术书、教程、手册等）转换为逐段中英对照、图片 base64 内嵌、带左侧可折叠目录导航的离线多文件 HTML 阅读版。 |
+| [course-md-to-srt](./course-md-to-srt/) | 把课程 / 直播 / 播客纪要 md 中「# 原文」章节的英文口语转写做成 SRT 字幕：按长度重分段、时间按字数比例切割、修复零时长碎片，带逐词一致性与时间轴校验脚本，支持多份批量生成并打包 zip。 |
 | [edu-echo-page](./edu-echo-page/) | 把英文课文做成中学生跟读学习页：中英对照精读 + 单词/短语表 + 点击发声 + 整段朗读与逐句跟读（Web Audio 连播，避免移动端只读第一句）。 |
 | [md2ppthtml](./md2ppthtml/) | 把 Markdown 长文提炼成单个 HTML 文件的咨询风 PPT Deck：16:9 / 1920×1080 / SVG 结构图 / 翻页缩放页脚页码齐备，交付前有硬质检脚本把关。 |
 | [md-book-index](./md-book-index/) | 把一整个 Markdown 文件夹（课程 / 专栏 / 书稿）构建成单个自包含 `index.html` 阅读站：分组书架、全文搜索、带目录的阅读视图、代码复制、明暗主题、字号调节，自动关联同名 PDF / MP3，并带 headless 浏览器验证脚本。 |
@@ -36,6 +37,16 @@ my-skills/
     └── references/
         ├── player-engine.md        # 播放引擎规范（自动播放策略坑与三级兜底）
         └── content-guide.md        # content.json 结构、内容处理与交付检查清单
+```
+
+`course-md-to-srt` 的目录结构：
+
+```
+course-md-to-srt/
+├── SKILL.md                        # Skill 入口（输入判定 + 三步流程 + 分段规则 + 踩坑记录）
+└── scripts/
+    ├── build_srt.py                # md「# 原文」→ SRT：重分段、按字数比例分时、碎片修复、批量 + zip
+    └── verify_srt.py               # 交付校验：段号/时间戳/重叠/零时长/与原文逐词一致
 ```
 
 `md2ppthtml` 的目录结构：
@@ -91,6 +102,7 @@ frontmatter 中的 `name` 与 `description` 自动判断触发场景。
 
 - Python 3.8+
 - `bilingual-reading` 需要：PyMuPDF（`fitz`）、Pillow
+- `course-md-to-srt` 需要：无第三方依赖（仅 Python 标准库）
 - `edu-echo-page` 需要：edge-tts（合成美音 mp3），发布时另需 `lark-cli`
 - `md2ppthtml` 无第三方依赖（质检脚本只用 Python 标准库），产物需用浏览器打开演示
 - `md-book-index` 需要：Node.js ≥ 18（`verify.js` 需 ≥ 22），构建前在该目录执行一次 `npm install`（安装 `marked@12.0.2`），验证需要本机 Chromium / Edge / Chrome
