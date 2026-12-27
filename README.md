@@ -93,8 +93,10 @@ course-pic2-md/
 ├── scripts/
 │   ├── slice_images.py             # 解压取图 + 洗浅色水印 + 1200/800 重叠切片，产出 manifest.json
 │   ├── ocr_slices.py               # 逐切片 OCR（mediakit / rapidocr / tesseract），断点续跑 / 并发 / 失败清单
-│   ├── build_draft.py              # 坐标重建：按切片中心择优去重、行/段合并、字符级橙色判色、gap 报告
-│   └── crop_figures.py             # 检测结构图/流程图/表格区域并裁图，产出 figures.json
+│   ├── build_draft.py              # 坐标重建：按切片中心择优去重、行/段合并（行距自适应）、字符级橙色判色、gap 报告
+│   ├── crop_figures.py             # 检测结构图/流程图/表格区域并裁图，产出 figures.json
+│   ├── pdf_images.py               # 从"单页内嵌长图"的 PDF 抽图，并报告哪些 PDF 有文字层
+│   └── draft_to_md.py              # 草稿→交付 md：合并主篇/续页、剔 App UI、插图示、图内乱码行转裁图、按讲编号
 └── references/
     └── pipeline-tuning.md          # 参数表（切片、去水印、pitch、加粗阈值）+ 11 条踩坑记录
 ```
@@ -121,7 +123,7 @@ frontmatter 中的 `name` 与 `description` 自动判断触发场景。
 - `edu-echo-page` 需要：edge-tts（合成美音 mp3），发布时另需 `lark-cli`
 - `md2ppthtml` 无第三方依赖（质检脚本只用 Python 标准库），产物需用浏览器打开演示
 - `md-book-index` 需要：Node.js ≥ 18（`verify.js` 需 ≥ 22），构建前在该目录执行一次 `npm install`（安装 `marked@12.0.2`），验证需要本机 Chromium / Edge / Chrome
-- `course-pic2-md` 需要：numpy、Pillow，加一个 OCR 引擎——MediaKit CLI（`mediakit-cli image image-ocr`，有免费额度）或 RapidOCR（`pip install rapidocr onnxruntime`，Apache-2.0，纯 CPU 无限量）或 Tesseract（`tesseract-ocr` + `chi_sim` 语言包，仅兜底）；长图超过 OCR 上限（长边 3840 / 短边 2160 / 10MB）必须先切片
+- `course-pic2-md` 需要：numpy、Pillow（PDF 源另需 PyMuPDF），加一个 OCR 引擎——MediaKit CLI（`mediakit-cli image image-ocr`，有免费额度）或 RapidOCR（`pip install rapidocr onnxruntime`，Apache-2.0，纯 CPU 无限量）或 Tesseract（`tesseract-ocr` + `chi_sim` 语言包，仅兜底）；长图超过 OCR 上限（长边 3840 / 短边 2160 / 10MB）必须先切片
 
 ```bash
 pip install PyMuPDF Pillow edge-tts numpy

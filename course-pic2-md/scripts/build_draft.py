@@ -101,6 +101,8 @@ def filter_blocks(blocks, arr):
             continue                                   # 状态栏时间
         if b['y0'] < 200 and re.match(r'^[^\d]{0,3}\d{1,3}\s*%$', c):
             continue                                   # 电量（OCR 常把图标读成 Δ/+ 之类的前缀）
+        if re.search(r'\d{1,2}:\d{2}\s*\d+(\.\d+)?\s*MB', c):
+            continue                                   # 音频播放条（时间 + 文件大小）
         if not re.search(r'[0-9A-Za-z\u4e00-\u9fa5]', c):
             continue                                   # 纯符号：返回箭头/装饰/电量图标
         crop = arr[max(0, b['y0']):min(h_img, b['y1']), max(0, b['x0']):min(w_img, b['x1'])]
@@ -229,8 +231,13 @@ def main():
         for b in blocks:
             b['colors'], b['mean'] = char_colors(arr, b)
         lines = lines_of(blocks)
-        pitches = [lines[i + 1]['y0'] - lines[i]['y0'] for i in range(len(lines) - 1)]
-        pitch = max(70, min(130, statistics.median(pitches) if pitches else 95))
+        # 行距与字号按"相对行高"自适应，兼容 1080 宽课程图与 720 宽 PDF 内嵌图
+        med_h = statistics.median([l['h'] for l in lines]) if lines else 40
+        diffs = [lines[i + 1]['y0'] - lines[i]['y0'] for i in range(len(lines) - 1)]
+        diffs = [d for d in diffs if 0 < d < med_h * 2.5]        # 排除标题/插图造成的大间距
+        pitch = statistics.median(diffs) if diffs else med_h * 1.45
+        pitch = max(med_h * 1.05, min(med_h * 2.2, pitch))
+        h2_thr = max(34.0, med_h * 1.3)
 
         paras = []
         for ln in lines:
@@ -243,7 +250,7 @@ def main():
         recs = []
         for p in paras:
             h = statistics.median([l['h'] for l in p])
-            kind = 'h2' if h >= 52 else ('cap' if all(l['gray'] for l in p) else 'p')
+            kind = 'h2' if h >= h2_thr else ('cap' if all(l['gray'] for l in p) else 'p')
             recs.append((kind, render(p), int(p[0]['y0']), int(p[-1]['y1'])))
 
         name = item['name']

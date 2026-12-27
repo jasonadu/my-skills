@@ -56,10 +56,13 @@ def collect(args):
 
 
 def denoise_watermark(im):
+    """洗掉两类水印：浅灰斜排文字（mx>212 且近无彩度）与浅粉色斜排水印（得到/喜马拉雅系）。"""
     a = np.array(im.convert('RGB')).astype(np.int16)
+    r, g, b = a[:, :, 0], a[:, :, 1], a[:, :, 2]
     mx, mn = a.max(2), a.min(2)
     faint = (mx > 212) & ((mx - mn) < 20)
-    a[faint] = [255, 255, 255]
+    pink = (r > 205) & (g > 140) & (b > 150) & ((b - g) > 3) & ((r - g) > 18)
+    a[faint | pink] = [255, 255, 255]
     return Image.fromarray(a.astype(np.uint8))
 
 
