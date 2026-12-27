@@ -12,6 +12,7 @@
 | [edu-echo-page](./edu-echo-page/) | 把英文课文做成中学生跟读学习页：中英对照精读 + 单词/短语表 + 点击发声 + 整段朗读与逐句跟读（Web Audio 连播，避免移动端只读第一句）。 |
 | [md2ppthtml](./md2ppthtml/) | 把 Markdown 长文提炼成单个 HTML 文件的咨询风 PPT Deck：16:9 / 1920×1080 / SVG 结构图 / 翻页缩放页脚页码齐备，交付前有硬质检脚本把关。 |
 | [md-book-index](./md-book-index/) | 把一整个 Markdown 文件夹（课程 / 专栏 / 书稿）构建成单个自包含 `index.html` 阅读站：分组书架、全文搜索、带目录的阅读视图、代码复制、明暗主题、字号调节，自动关联同名 PDF / MP3，并带 headless 浏览器验证脚本。 |
+| [course-pic2-md](./course-pic2-md/) | 把课程文章的手机长截图（压缩包 / 图片文件夹）解析成逐讲 Markdown 原文：洗水印、按 1200/800 重叠切片、OCR 后按坐标重建段落，还原标题层级、橙色重点加粗、列表与图注，并裁出图示就地插图，附逐篇质检清单。 |
 
 ## 目录结构
 
@@ -84,6 +85,20 @@ md-book-index/
     └── process-notes.md            # 原始调研数据、分架决策与踩坑记录
 ```
 
+`course-pic2-md` 的目录结构：
+
+```
+course-pic2-md/
+├── SKILL.md                        # Skill 入口（五步流程 + 读草稿规则 + 交付自检）
+├── scripts/
+│   ├── slice_images.py             # 解压取图 + 洗浅色水印 + 1200/800 重叠切片，产出 manifest.json
+│   ├── ocr_slices.py               # 逐切片调 mediakit-cli image-ocr，断点续跑 / 并发 / 失败清单
+│   ├── build_draft.py              # 坐标重建：按切片中心择优去重、行/段合并、字符级橙色判色、gap 报告
+│   └── crop_figures.py             # 检测结构图/流程图/表格区域并裁图，产出 figures.json
+└── references/
+    └── pipeline-tuning.md          # 参数表（切片、去水印、pitch、加粗阈值）+ 11 条踩坑记录
+```
+
 ## 安装
 
 将需要的 Skill 目录复制到 Agent 的用户 Skill 目录（路径以 `workspace/.user_skills`
@@ -106,9 +121,10 @@ frontmatter 中的 `name` 与 `description` 自动判断触发场景。
 - `edu-echo-page` 需要：edge-tts（合成美音 mp3），发布时另需 `lark-cli`
 - `md2ppthtml` 无第三方依赖（质检脚本只用 Python 标准库），产物需用浏览器打开演示
 - `md-book-index` 需要：Node.js ≥ 18（`verify.js` 需 ≥ 22），构建前在该目录执行一次 `npm install`（安装 `marked@12.0.2`），验证需要本机 Chromium / Edge / Chrome
+- `course-pic2-md` 需要：numpy、Pillow，以及 MediaKit CLI（`mediakit-cli image image-ocr`）；长图超过 OCR 上限（长边 3840 / 短边 2160 / 10MB）必须先切片
 
 ```bash
-pip install PyMuPDF Pillow edge-tts
+pip install PyMuPDF Pillow edge-tts numpy
 cd md-book-index && npm install          # 仅 md-book-index 需要
 ```
 
