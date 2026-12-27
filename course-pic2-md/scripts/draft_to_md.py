@@ -56,6 +56,9 @@ FORMULA = re.compile(r'^[^=，。！？；]{1,24}=\s*[^=，。！？；]{1,60}\*
 
 
 # 原文里的编号小标题（"1）变量""2）因果链""三、…"），必须独占一行，不能被并进正文
+SUBHEAD = re.compile(r'^第[一二三四五六七八九十]{1,2}\s*[，、,]\s*\S')
+LABEL_SUM = re.compile(r'^要[点总]{0,3}[结]?\s*[:：]?$')
+LABEL_Q = re.compile(r'^(刘润)?思[考题]{0,2}\s*[:：]?$')
 HEADING = re.compile(r'^\d{1,2}\s*[）)、.]\s*|^[一二三四五六七八九十]{1,2}\s*[、.）)]\s*')
 UI_REGION = re.compile(r'进入课程|商业洞察力30讲|^\d{2}\s*[|｜]|^\d{2}[\u4e00-\u9fa5：]|^今天$|^昨天$|^共\d+讲')
 
@@ -83,7 +86,7 @@ def bad_ratio(t):
 def parse_draft(path):
     recs = []
     for line in open(path):
-        m = re.match(r'\[(h2|p|cap)\|(\d+)-(\d+)\]\s*(.*)$', line.strip())
+        m = re.match(r'\[(h2|h3|p|cap)\|(\d+)-(\d+)\]\s*(.*)$', line.strip())
         if m:
             recs.append(dict(kind=m.group(1), y0=int(m.group(2)), y1=int(m.group(3)),
                              text=m.group(4).strip()))
@@ -238,10 +241,39 @@ def main():
                 inserted += 1
                 log.append(f'  ~ 图内文字转裁图 {pn}：{b["text"][:36]}')
                 continue
+            if b['kind'] == 'h3':
+                t3 = b['text'].strip()
+                if SUBHEAD.match(t3) and len(t3) <= 26 and not re.search(r'[。！？]', t3):
+                    out_lines += [f'## {t3}', '']
+                    log.append(f'  + 加粗小标题：{t3[:24]}')
+                    continue
+                b['kind'] = 'p'
+            if b['kind'] == 'p' or b['kind'] == 'h2':
+                tp = b['text'].strip()
+                tp2 = re.sub(r'^[一·■◆]\s*', '', tp)
+                if LABEL_SUM.match(tp2) or tp2.startswith('要点'):
+                    rest = re.sub(r'^要点[小总结]*\s*[:：]?\s*', '', tp2)
+                    out_lines += ['## 要点总结', '']
+                    if len(rest) >= 8:
+                        out_lines += [rest, '']
+                    continue
+                if LABEL_Q.match(tp):
+                    out_lines += ['## 刘润思考题', '']
+                    continue
+                mq = re.match(r'^(?:刘润)?思[考题]{1,3}\s*[:：]\s*(.+)$', tp)
+                if mq and len(mq.group(1)) > 4:
+                    out_lines += ['## 刘润思考题', '', mq.group(1).strip(), '']
+                    continue
             if b['kind'] == 'h2':
                 is_head = bool(HEADING.match(b['text'])) and not re.search(r'[。；]', b['text'])
                 if (len(b['text']) < 6 and not is_head) or re.search(r'[。！？；]$', b['text']):
                     b['kind'] = 'p'
+            if b['kind'] == 'h2':
+                t2 = b['text'].strip()
+                if len(t2) <= 22 and not re.search(r'[，。！？：；、“”]', t2) \
+                        and not (set(t2) & set('的了是我在有和与就都也还')):
+                    log.append(f'  - 跳过图内标签标题：{t2[:20]}')
+                    continue
             if b['kind'] == 'h2':
                 if first_head:
                     first_head = False       # 第一篇 h2 就是标题，已由文件名提供，不重复输出

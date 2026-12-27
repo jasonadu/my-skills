@@ -231,6 +231,16 @@ def main():
         for b in blocks:
             b['colors'], b['mean'] = char_colors(arr, b)
         lines = lines_of(blocks)
+        dark = (arr.mean(2) < 215)
+        for ln in lines:
+            y0 = max(0, int(ln['y0'])); y1 = min(dark.shape[0], int(ln['y1']))
+            xs = [b['x0'] for b in ln['items']] + [b['x1'] for b in ln['items']]
+            x0 = max(0, min(xs)); x1 = min(dark.shape[1], max(xs))
+            sub = dark[y0:y1, x0:x1]
+            ln['ink'] = float(sub.mean()) if sub.size else 0.0
+            nch = sum(len(b['content']) for b in ln['items'])
+            nor = sum(sum(1 for f in b['colors'] if f) for b in ln['items'])
+            ln['orange'] = nor / max(1, nch)
         # 行距与字号按"相对行高"自适应，兼容 1080 宽课程图与 720 宽 PDF 内嵌图
         med_h = statistics.median([l['h'] for l in lines]) if lines else 40
         diffs = [lines[i + 1]['y0'] - lines[i]['y0'] for i in range(len(lines) - 1)]
@@ -239,10 +249,20 @@ def main():
         pitch = max(med_h * 1.05, min(med_h * 2.2, pitch))
         h2_thr = max(34.0, med_h * 1.3)
 
+        inks = sorted(l['ink'] for l in lines if l['ink'] > 0.02)
+        med_ink = inks[len(inks) // 2] if inks else 0.0
+        for ln in lines:
+            # 粗体行：墨迹密度明显高于中位数，且不是橙色强调句
+            ln['bold'] = bool(med_ink and ln['ink'] > max(med_ink * 1.30, 0.25)
+                              and ln['orange'] < 0.35)
+
         paras = []
         for ln in lines:
-            if paras and ln['y0'] - paras[-1][-1]['y0'] < pitch * 1.5 \
-                    and ln['gray'] == paras[-1][-1]['gray']:
+            prev = paras[-1][-1] if paras else None
+            same = (prev is not None and ln['y0'] - prev['y0'] < pitch * 1.5
+                    and ln['gray'] == prev['gray']
+                    and ln['bold'] == prev['bold'])
+            if same:
                 paras[-1].append(ln)
             else:
                 paras.append([ln])
@@ -250,7 +270,16 @@ def main():
         recs = []
         for p in paras:
             h = statistics.median([l['h'] for l in p])
-            kind = 'h2' if h >= h2_thr else ('cap' if all(l['gray'] for l in p) else 'p')
+            txt_probe = ''.join(b['content'] for l in p for b in l['items'])
+            allbold = all(l['bold'] for l in p)
+            if h >= h2_thr:
+                kind = 'h2'
+            elif allbold and len(txt_probe) <= 40 and not re.search(r'[。！？；]$', txt_probe):
+                kind = 'h3'          # 同字号的加粗小标题（如「第一，魔鬼代言人…」）
+            elif all(l['gray'] for l in p):
+                kind = 'cap'
+            else:
+                kind = 'p'
             recs.append((kind, render(p), int(p[0]['y0']), int(p[-1]['y1'])))
 
         name = item['name']
