@@ -55,6 +55,8 @@ def clean(t):
 FORMULA = re.compile(r'^[^=，。！？；]{1,24}=\s*[^=，。！？；]{1,60}\*[^=]{0,60}$')
 
 
+# 原文里的编号小标题（"1）变量""2）因果链""三、…"），必须独占一行，不能被并进正文
+HEADING = re.compile(r'^\d{1,2}\s*[）)、.]\s*|^[一二三四五六七八九十]{1,2}\s*[、.）)]\s*')
 UI_REGION = re.compile(r'进入课程|商业洞察力30讲|^\d{2}\s*[|｜]|^\d{2}[\u4e00-\u9fa5：]|^今天$|^昨天$|^共\d+讲')
 
 
@@ -237,7 +239,8 @@ def main():
                 log.append(f'  ~ 图内文字转裁图 {pn}：{b["text"][:36]}')
                 continue
             if b['kind'] == 'h2':
-                if len(b['text']) < 6 or re.search(r'[。！？；]$', b['text']):
+                is_head = bool(HEADING.match(b['text'])) and not re.search(r'[。；]', b['text'])
+                if (len(b['text']) < 6 and not is_head) or re.search(r'[。！？；]$', b['text']):
                     b['kind'] = 'p'
             if b['kind'] == 'h2':
                 if first_head:
@@ -245,7 +248,13 @@ def main():
                     log.append(f'  - 标题行（已用文件名）：{b["text"][:40]}')
                 else:
                     out_lines += [f'## {b["text"]}', '']
+            elif re.match(r'^\d{1,2}\s*[）)]\s*|^[一二三四五六七八九十]{1,2}\s*、\s*', b['text']) \
+                    and len(b['text']) <= 12 and not re.search(r'[，。；：]', b['text']):
+                out_lines += [f'## {b["text"].strip()}', '']
             elif b['kind'] == 'cap':
+                # 图内标签的 OCR 残片（短、无标点）不再当图注，图本身已包含这些字
+                if '亲述' not in b['text']:
+                    continue
                 if re.match(r'^(图|图为|资料来源|来源[:：]|注[:：])', b['text']) or \
                         (len(b['text']) <= 12 and '。' not in b['text']):
                     out_lines += [f'*{b["text"]}*', '']
@@ -262,10 +271,16 @@ def main():
         joined = []
         for ln in out_lines:
             t = ln.strip()
-            if t and not t.startswith(('#', '![')) and not re.match(r'^\d', t):
+            if t and not t.startswith(('#', '![')) and not HEADING.match(t) \
+                    and not re.match(r'^\d', t) and not t.endswith('：'):
                 last = next((x for x in reversed(joined) if x.strip()), None)
-                if last is not None and not last.startswith(('#', '![')) and \
-                        not re.search(r'[，。！？；：、”’）】]$', last.strip()):
+                ls0 = last.strip() if last is not None else ''
+                is_label = ls0 in ('要点总结：', '要点总结', '划重点：', '小结：', '总结：') or \
+                    (len(ls0) <= 6 and ls0.endswith('：'))
+                is_short_head = bool(HEADING.match(ls0)) and len(ls0) <= 12
+                if last is not None and not last.startswith(('#', '![', '*')) and \
+                        not is_short_head and not is_label and \
+                        not re.search(r'[，。！？；：、”’）】]$', ls0):
                     while joined and not joined[-1].strip():
                         joined.pop()
                     joined[-1] = joined[-1].rstrip() + t
