@@ -99,10 +99,10 @@ def filter_blocks(blocks, arr):
         c = b['content']
         if b['y0'] < 200 and b['x0'] < 130 and re.match(r'^\d{1,2}[:：]\d{2}$', c):
             continue                                   # 状态栏时间
-        if b['y0'] < 200 and b['x0'] > 900 and re.match(r'^\d+%$', c):
-            continue                                   # 电量
-        if len(c) <= 2 and all(ch in SYMBOLS for ch in c):
-            continue                                   # 返回箭头/装饰
+        if b['y0'] < 200 and re.match(r'^[^\d]{0,3}\d{1,3}\s*%$', c):
+            continue                                   # 电量（OCR 常把图标读成 Δ/+ 之类的前缀）
+        if not re.search(r'[0-9A-Za-z\u4e00-\u9fa5]', c):
+            continue                                   # 纯符号：返回箭头/装饰/电量图标
         crop = arr[max(0, b['y0']):min(h_img, b['y1']), max(0, b['x0']):min(w_img, b['x1'])]
         if crop.size == 0:
             continue

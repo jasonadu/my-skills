@@ -15,26 +15,31 @@ description: 把课程文章的长截图（压缩包或图片文件夹里的 108
 
 ## 一、准备
 
-需要的工具：`unzip`（或 Python 标准库）、Python 3.8+、`numpy`、`Pillow`，以及 MediaKit OCR：
+需要的工具：`unzip`（或 Python 标准库）、Python 3.8+、`numpy`、`Pillow`，以及一个 OCR 引擎（三选一，见下）。
 
-```bash
-mediakit-cli image image-ocr --image-url <本地图片路径>
-```
+**长图必须切片**：OCR 普遍对超长图不友好（MediaKit 明确限制长边 ≤3840、短边 ≤2160、单文件 <10MB），1080×7000~18000 必然超限，没有例外。
 
-OCR 硬限制：长边 ≤3840、短边 ≤2160、单文件 <10MB。课程长图（1080×7000~18000）必然超限，必须切片，没有例外。
+三个引擎都返回行级坐标，`build_draft.py` 只认统一的 `ocr_result` 结构，换引擎不用改重建逻辑：
 
-OCR 有免费额度，跑之前先单张试一片；额度耗尽时命令仍返回 0 但 JSON 里是 error，脚本已按"非 ocr_result 即失败"处理。
+| 引擎 | 安装 | 特点 |
+|---|---|---|
+| `mediakit`（默认） | 平台自带 `mediakit-cli` | 识别最稳，带坐标；有免费额度，额度耗尽时返回 error JSON |
+| `rapidocr` | `pip install rapidocr onnxruntime` | Apache-2.0，ONNX + PP-OCR 模型，纯 CPU 离线，无额度限制，切片内误差最小，**量产首选** |
+| `tesseract` | `apt install tesseract-ocr tesseract-ocr-chi-sim` | Apache-2.0，零 Python 依赖；中文小字与彩色底明显弱（会出现"你安吉这桩"这类乱码），只做兜底 |
 
 ```bash
 python3 scripts/slice_images.py --zip 课程.zip --work work     # 或 --src 图片/
-python3 scripts/ocr_slices.py  --work work                     # 断点续跑，可 --only 3
+python3 scripts/ocr_slices.py  --work work                     # 默认 mediakit
+python3 scripts/ocr_slices.py  --work work --engine rapidocr   # 无额度时用这个
 python3 scripts/build_draft.py --work work --out draft
 python3 scripts/crop_figures.py --work work --out 图片/图示
 ```
 
 四步产出：`work/manifest.json`、`work/ocr/*.json`、`draft/NN-*.md` + `draft/_report.txt`、`图片/图示/*.jpg` + `figures.json`。
 
-OCR 耗时约 2 秒/片，一张长图 15~25 片；全量 10 张约 6~8 分钟。放在后台跑或分 `--only N` 分批，别让单条命令超时。
+耗时参考（本机 CPU，1080×1200 切片）：mediakit ≈2s/片，rapidocr ≈2.4s/片（含一次模型加载，之后按片累加），tesseract ≈0.6s/片。一张长图 15~25 片，一门课 10 张约 6~10 分钟。放后台跑或 `--only N` 分批，别让单条命令超时。
+
+OCR 结果按切片缓存，断了直接重跑同一条命令就续上；额度/网络问题只在 `work/ocr/_errors.txt` 里留清单。
 
 ## 二、读草稿，别照抄
 
@@ -59,7 +64,7 @@ OCR 耗时约 2 秒/片，一张长图 15~25 片；全量 10 张约 6~8 分钟�
 - **一讲一篇**。`xxx2.jpg` 这种续页并进同一篇，不要输出碎片文件；顺序按 `manifest.json` 的 index。
 - 文件名 `NN｜标题.md`（数字前缀 + 全角竖线），标题取图里的一级标题，便于后续 md-book-index 分组。
 - 结构：一级标题用 `#`，图内小标题 `##`，层级条目 `**1.**`/`- `。原文用"1."开头的列表就还原成有序列表，别塞进段尾。
-- 删除 UI 噪声：状态栏时间（`8:35`）、电量（`83%`）、播放条、返回箭头、"用户留言/写留言"、点赞数、"试听"/"讲义"角标。广告位与"相关推荐"保留为普通文字，不要删正文。
+- 删除 UI 噪声：状态栏时间（`8:35`）、电量（`83%`，OCR 常读成 `Δ83%`）、播放条、返回箭头、"用户留言/写留言"、点赞数、"试听"/"讲义"角标。脚本已过滤纯符号块和时间/百分比，广告位与"相关推荐"保留为普通文字，不要当噪声删掉正文。
 - OCR 错字集中在这一类，逐条改：同音字（为正→为止）、漏字（拆解一→拆解一下）、引号成对缺失、`—一`→`——`。改的时候不要顺手改写措辞，保持作者原话。
 - md 交付目录通常就是 `图片/图示/` 的父目录，保证 `图片/图示/xx.jpg` 相对路径成立。
 
@@ -73,6 +78,8 @@ OCR 耗时约 2 秒/片，一张长图 15~25 片；全量 10 张约 6~8 分钟�
 4. 每个 `![...]` 都能打开，且图注与图内容对得上。
 5. 正文里有没有残留图内文字乱码（连续单字母+数字的组合是典型信号）。
 6. `grep -n "请勿\|免费使用\|仅供学习"` 应为空——水印没洗干净。
+7. 某一段明显读不通（"很多与以ル，内月云，以划主岁的解决方案"这种）时，换另一个引擎单独重跑这一片再对照：
+   `ocr_slices.py --work work --engine rapidocr --only N`，然后重跑 `build_draft.py`。两个引擎的错法不同，对照一眼就能定。
 
 ## 六、交给下游
 
