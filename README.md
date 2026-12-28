@@ -13,7 +13,7 @@
 | [md2ppthtml](./md2ppthtml/) | 把 Markdown 长文提炼成单个 HTML 文件的咨询风 PPT Deck：16:9 / 1920×1080 / SVG 结构图 / 翻页缩放页脚页码齐备，交付前有硬质检脚本把关。 |
 | [md-book-index](./md-book-index/) | 把一整个 Markdown 文件夹（课程 / 专栏 / 书稿）构建成单个自包含 `index.html` 阅读站：分组书架、全文搜索、带目录的阅读视图、代码复制、明暗主题、字号调节，自动关联同名 PDF / MP3，并带 headless 浏览器验证脚本。 |
 | [course-pic2-md](./course-pic2-md/) | 把课程文章的手机长截图（压缩包 / 图片文件夹）解析成逐讲 Markdown 原文：洗水印、按 1200/800 重叠切片、OCR 后按坐标重建段落，还原标题层级、橙色重点加粗、列表与图注，并裁出图示就地插图；OCR 可切换 MediaKit / RapidOCR / Tesseract 三个引擎，附逐篇质检清单。 |
-| [bili-biji-notes](./bili-biji-notes/) | 把 B 站多分 P 视频 / 合集 / 单 P 批量录为得到大脑（biji）链接笔记归入指定知识库：绕过 412 风控取分 P 清单、入库前查重、30 秒间隔提交、异步任务轮询、断点续跑、孤儿重复清理。 |
+| [bili-biji-notes](./bili-biji-notes/) | 把 B 站多分 P 视频 / 合集 / 单 P 批量录为得到大脑（biji）链接笔记归入指定知识库：绕过 412 风控取分 P 清单、入库前查重、受限并发提交（默认 5 个在跑、10 秒间隔）、异步任务轮询、断点续跑、孤儿重复清理。 |
 
 ## 目录结构
 

@@ -150,8 +150,8 @@ def get_note_detail(note_id):
     return {}
 
 
-def save_link_note(url, topic_id, note_type="link", poll_interval=12, max_polls=40):
-    """保存并轮询到 success/failed。返回结果 dict（含 note_id / task_id / status）。"""
+def _submit_link_note(url, topic_id, note_type="link"):
+    """提交一条链接笔记，不等待终态。返回 {status: processing|failed, task_id, ...}。"""
     body = {"note_type": note_type, "link_url": url, "topic_id": topic_id}
     s, r = biji_request("POST", "/resource/note/save", body)
     if not (isinstance(r, dict) and r.get("success")):
@@ -159,18 +159,34 @@ def save_link_note(url, topic_id, note_type="link", poll_interval=12, max_polls=
     tasks = (r.get("data") or {}).get("tasks") or []
     if not tasks:
         return {"status": "failed", "err": f"no task_id: {r}"}
-    task_id = tasks[0]["task_id"]
-    for _ in range(max_polls):
-        time.sleep(poll_interval)
-        _, pr = biji_request("POST", "/resource/note/task/progress", {"task_id": task_id})
-        if not (isinstance(pr, dict) and pr.get("success")):
-            continue
-        pd = pr.get("data") or {}
-        st = pd.get("status")
-        if st in ("success", "failed"):
-            return {"status": st, "task_id": task_id, "note_id": pd.get("note_id"),
+    return {"status": "processing", "task_id": tasks[0]["task_id"]}
+
+
+def _poll_task(task_id):
+    """轮询一次任务。返回 (state, data)；state ∈ processing/success/failed。"""
+    _, pr = biji_request("POST", "/resource/note/task/progress", {"task_id": task_id})
+    if not (isinstance(pr, dict) and pr.get("success")):
+        return "processing", {"task_id": task_id}
+    pd = pr.get("data") or {}
+    st = pd.get("status")
+    if st in ("success", "failed"):
+        return st, {"status": st, "task_id": task_id, "note_id": pd.get("note_id"),
                     "note_url": pd.get("note_url"), "title": pd.get("title"),
                     "message": pd.get("message")}
+    return "processing", {"task_id": task_id, "note_id": pd.get("note_id")}
+
+
+def save_link_note(url, topic_id, note_type="link", poll_interval=12, max_polls=40):
+    """保存并阻塞轮询到 success/failed。返回结果 dict（含 note_id / task_id / status）。"""
+    sub = _submit_link_note(url, topic_id, note_type)
+    if sub["status"] == "failed":
+        return sub
+    task_id = sub["task_id"]
+    for _ in range(max_polls):
+        time.sleep(poll_interval)
+        state, data = _poll_task(task_id)
+        if state in ("success", "failed"):
+            return data
     return {"status": "failed", "err": "poll timeout", "task_id": task_id}
 
 
@@ -238,25 +254,55 @@ def cmd_bulk(args):
             if rec.get("status") == "success":
                 done[rec["p"]] = rec
     todo = [p for p in parts if p["p"] not in done]
-    print(f"total={len(parts)} done={len(done)} todo={len(todo)}", file=sys.stderr)
+    print(f"total={len(parts)} done={len(done)} todo={len(todo)} "
+          f"max_concurrent={args.max_concurrent} interval={args.interval}s", file=sys.stderr)
 
-    for i, part in enumerate(todo):
-        print(f"[{i+1}/{len(todo)}] p={part['p']} {part['url']}", file=sys.stderr)
-        res = save_link_note(part["url"], args.topic_id)
-        # 失败重试一次
-        if res["status"] == "failed":
-            time.sleep(10)
-            retry = save_link_note(part["url"], args.topic_id)
-            if retry["status"] == "success":
-                res = retry
-            else:
-                res["err"] = f"[retry] {res.get('err')} || {retry.get('err')}"
+    todo = list(todo)
+    inflight = {}  # task_id -> {part, note_id, retries}
+    poll_interval = 12
+
+    def record(part, res):
         rec = {"p": part["p"], "url": part["url"], "src_title": part.get("title"), **res}
         with result_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        print(f"  -> {res['status']} note_id={res.get('note_id')}", file=sys.stderr)
-        if i < len(todo) - 1:
-            time.sleep(args.interval)
+        print(f"  -> p={part['p']} {res['status']} note_id={res.get('note_id')}",
+              file=sys.stderr)
+
+    while todo or inflight:
+        # 提交到并发上限，每提交一条间隔 args.interval 秒
+        while todo and len(inflight) < args.max_concurrent:
+            part = todo.pop(0)
+            print(f"[submit] p={part['p']} {part['url']}", file=sys.stderr)
+            sub = _submit_link_note(part["url"], args.topic_id)
+            if sub["status"] == "failed":
+                record(part, sub)
+                continue
+            inflight[sub["task_id"]] = {"part": part, "note_id": None, "retries": 0}
+            if todo and len(inflight) < args.max_concurrent:
+                time.sleep(args.interval)
+
+        if not inflight:
+            break
+
+        time.sleep(poll_interval)
+        for tid in list(inflight):
+            state, data = _poll_task(tid)
+            ctx = inflight[tid]
+            if state == "processing":
+                ctx["note_id"] = data.get("note_id") or ctx["note_id"]
+                continue
+            # 终态
+            del inflight[tid]
+            if state == "failed" and ctx["retries"] < 1:
+                ctx["retries"] += 1
+                print(f"  [retry] p={ctx['part']['p']} failed，重试一次", file=sys.stderr)
+                sub = _submit_link_note(ctx["part"]["url"], args.topic_id)
+                if sub["status"] == "processing":
+                    inflight[sub["task_id"]] = ctx
+                    continue
+                data = sub
+            record(ctx["part"], data)
+
     print("DONE", file=sys.stderr)
 
 
@@ -296,11 +342,12 @@ def main():
     p_dedup.add_argument("bvid")
     p_dedup.set_defaults(func=cmd_notes_dedup)
 
-    p_bulk = sub.add_parser("bulk", help="批量保存（断点续跑）")
+    p_bulk = sub.add_parser("bulk", help="批量保存（断点续跑，受限并发）")
     p_bulk.add_argument("parts_file")
     p_bulk.add_argument("topic_id")
     p_bulk.add_argument("--result", default="result.jsonl")
-    p_bulk.add_argument("--interval", type=int, default=30, help="提交间隔秒数")
+    p_bulk.add_argument("--interval", type=int, default=10, help="相邻两次提交的间隔秒数")
+    p_bulk.add_argument("--max-concurrent", type=int, default=5, help="运行中任务上限")
     p_bulk.set_defaults(func=cmd_bulk)
 
     args = ap.parse_args()
