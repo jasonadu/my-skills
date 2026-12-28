@@ -240,6 +240,10 @@ def cmd_notes_dedup(args):
     print(json.dumps({"scanned": len(notes), "hits": hits}, ensure_ascii=False, indent=2))
 
 
+def _part_key(part):
+    return part.get("key") or str(part["p"])
+
+
 def cmd_bulk(args):
     info = json.loads(Path(args.parts_file).read_text(encoding="utf-8"))
     parts = info["parts"] if isinstance(info, dict) else info
@@ -252,8 +256,8 @@ def cmd_bulk(args):
                 continue
             rec = json.loads(line)
             if rec.get("status") == "success":
-                done[rec["p"]] = rec
-    todo = [p for p in parts if p["p"] not in done]
+                done[_part_key(rec)] = rec
+    todo = [p for p in parts if _part_key(p) not in done]
     print(f"total={len(parts)} done={len(done)} todo={len(todo)} "
           f"max_concurrent={args.max_concurrent} interval={args.interval}s", file=sys.stderr)
 
@@ -262,10 +266,11 @@ def cmd_bulk(args):
     poll_interval = 12
 
     def record(part, res):
-        rec = {"p": part["p"], "url": part["url"], "src_title": part.get("title"), **res}
+        rec = {"key": _part_key(part), "p": part["p"], "url": part["url"],
+               "src_title": part.get("title"), **res}
         with result_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        print(f"  -> p={part['p']} {res['status']} note_id={res.get('note_id')}",
+        print(f"  -> {_part_key(part)} {res['status']} note_id={res.get('note_id')}",
               file=sys.stderr)
 
     while todo or inflight:

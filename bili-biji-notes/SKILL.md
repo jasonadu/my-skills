@@ -40,7 +40,7 @@ python3 scripts/biji_api.py bulk parts.json <知识库 topic_id> \
 
 - **并发模型**：不必等上一条跑完再提交。先提交一条，间隔 `--interval`（默认 10 秒）再提交下一条；同时在跑的任务数不超过 `--max-concurrent`（默认 5），终态任务腾出名额后再补提交。
 - 每条 `note_type=link` 提交后轮询到 `success`/`failed`；终态失败自动重试一次。
-- `result.jsonl` 记录每条的 `p / url / status / note_id / task_id`；重跑时已成功的分 P 自动跳过，可中断后续跑。
+- `result.jsonl` 记录每条的 `key / p / url / status / note_id / task_id`；重跑时已成功的分 P 自动跳过，可中断后续跑。多视频批量时 `key` 用 `bvid-分P号`，避免不同视频分 P 号重复导致台账串号。
 - 轮询间隔固定 12 秒；`--interval` 是相邻两次**提交**的间隔，不是任务等待间隔。
 - 长时间批量任务放后台运行，定期 `tail result.jsonl` 查看进度。
 
