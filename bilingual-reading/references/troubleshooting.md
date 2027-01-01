@@ -17,6 +17,8 @@
 | 反转后点击仍隐不掉中文 | `.zh.hide{display:none}` 权重 (0,2,0)，压不住 `body[data-mode="both"] p.zh` (0,2,2)，规则被覆盖 | 隐藏规则必须带同名前缀：`body[data-mode="both"] .zh.hide{display:none}`（0,3,0）；任何「新加规则改不动既有样式」先算两边权重 |
 | 仅英文模式标题/图注旁的中文小字还在 | `.zh-inline` 不属于 `.zh`，`body[data-mode="en"] .zh{display:none}` 匹配不到 | 补 `body[data-mode="en"] .zh-inline{display:none !important}` |
 | 列表项中文点了没反应 | 点击事件写死 `closest('p.en')`，而 `LI()` 生成的是 `li` 内的 `span.en`，向上找不到 `p.en` | 选择器改为 `closest('p.en, span.en')`；新增元素类型时同步核对事件委托选择器 |
+| 仅英文模式下点英文段调不出译文 | en 模式的隐藏规则是 `display:none !important`，普通 `.zh.show{display:block}` 无 `!important`，直接作废 | 覆盖 `!important` 必须同样 `!important` 且权重更高：`body[data-mode="en"] .zh.show{display:block !important}`（0,3,0 > 0,2,1） |
+| 点击类名语义随模式漂移，代码越写越乱 | 同一元素要两种反向操作（en 模式调出 / other 模式隐藏） | 点击处理里按当前 `mode` 选类名：`var cls = (mode==='en') ? 'show' : 'hide'`，两个状态互不干扰、切模式不串味 |
 
 ## 2. 可复用经验
 
@@ -27,6 +29,8 @@
 5. **书签页码与物理页常有偏移**：页范围换算以 PDF 书签（`get_toc()`）为准。
 6. **可见性默认值走「默认显示 + `.hide` 临时隐藏」，别用「默认隐藏 + `.show` 点击展开」**：
    后者一旦模板/脚本没触发点击，整页就是残废状态，而且用户看到的是「功能坏了」而非「要再点一下」。
+   只有在「默认必须隐藏」的模式里（如仅英文模式的译文「偷看」）才用 `.show`，并且要配一条
+   `!important` + 更高权重的覆盖规则，否则被该模式的隐藏规则吃掉。
 7. **改样式前先算选择器权重**，特别是模板里已有 `body[data-mode=…] X` 这类带属性选择器的规则；
    新增一条「看起来对」的规则可能完全被覆盖，浏览器实测比读 CSS 可靠。
 8. **三态模式改动后必跑无头实测**：用 chromium 读 `getComputedStyle` 逐模式核对

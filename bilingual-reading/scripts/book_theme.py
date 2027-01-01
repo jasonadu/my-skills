@@ -85,6 +85,7 @@ li .zh{{background:var(--zh-bg);border-left:4px solid var(--zh-border);
 body[data-mode="both"] p.zh,
 body[data-mode="both"] li .zh{{display:block}}
 body[data-mode="both"] .zh.hide{{display:none}}
+/* 仅英文模式的反向操作（点击调出译文 .show）见下方「显示模式」段 */
 /* 行内标题的中文对照（紧跟英文之后，灰色小字） */
 .zh-inline{{color:#6b7280;font-weight:400;margin-left:8px}}
 
@@ -128,6 +129,8 @@ nav.pager a.center{{font-weight:700}}
 
 /* ---------- 显示模式（body[data-mode]） ---------- */
 body[data-mode="en"] .zh{{display:none !important}}
+/* 仅英文模式：点英文段可把该段译文临时调出（.show），需 !important + 更高权重才压得住上一行 */
+body[data-mode="en"] .zh.show{{display:block !important}}
 /* 仅英文模式下，标题/图注旁的中文小字也一并隐藏 */
 body[data-mode="en"] .zh-inline{{display:none !important}}
 body[data-mode="zh"] .en{{display:none !important}}
@@ -157,19 +160,21 @@ JS = """<script>
     document.body.dataset.mode=mode;
     modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
     modeBtn.title='当前：'+labels[mode]+'，点击切换';
-    // 段落被手动隐藏的状态（.hide）在切走再切回时保留，不强制清除
+    // 手动调出/隐藏的段落状态（.show / .hide）在切走再切回时保留，不强制清除
   }
-  // 点击英文段：临时隐藏 / 恢复该段译文（仅 both 模式下有意义）
+  // 点击英文段：按当前模式切换该段译文——
+  //   仅英文模式用 .show 把译文临时调出；对照/仅中文模式用 .hide 把译文临时隐藏。
   document.addEventListener('click',function(e){
     var en=e.target.closest('p.en, span.en');
     if(!en)return;
+    var cls = (mode==='en') ? 'show' : 'hide';
     var zh=en.nextElementSibling;
     if(zh&&zh.classList.contains('zh')){
-      zh.classList.toggle('hide');
+      zh.classList.toggle(cls);
     }else{
       // li 内的情形：.zh 在 li 内部
       var z=en.parentElement.querySelector(':scope > .zh');
-      if(z)z.classList.toggle('hide');
+      if(z)z.classList.toggle(cls);
     }
   });
   // 🌐 模式循环
@@ -202,14 +207,18 @@ JS = """<script>
 
 # ---------------------------------------------------------------- 内容函数
 def P(en, zh):
-    """中英对照段落。en 为英文原文，zh 为中文译文（对照模式默认显示，点击可临时隐藏）。"""
-    return (f'<p class="en" title="点击隐藏 / 恢复该段中文">{en}</p>\n'
+    """中英对照段落。en 为英文原文，zh 为中文译文。
+
+    对照/仅中文模式：译文默认显示，点击英文段可临时隐藏该段（.hide）；
+    仅英文模式：译文默认隐藏，点击英文段可临时调出该段（.show）。
+    """
+    return (f'<p class="en" title="点击显示 / 隐藏该段中文">{en}</p>\n'
             f'<p class="zh">{zh}</p>\n')
 
 
 def LI(en, zh):
-    """中英对照列表项。"""
-    return (f'<li><span class="en" title="点击隐藏 / 恢复该段中文">{en}</span>'
+    """中英对照列表项（点击行为与 P 相同）。"""
+    return (f'<li><span class="en" title="点击显示 / 隐藏该段中文">{en}</span>'
             f'<div class="zh">{zh}</div></li>\n')
 
 
