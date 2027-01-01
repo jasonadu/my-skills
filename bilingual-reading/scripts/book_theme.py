@@ -76,13 +76,15 @@ main{{margin-left:300px;max-width:900px;padding:24px 40px 96px}}
 /* ---------- 中英对照段落 ---------- */
 p.en{{margin:14px 0;transition:background .15s}}
 p.en:hover{{background:#eef4ff;border-radius:8px;cursor:pointer}}
-p.zh{{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+p.zh{{background:var(--zh-bg);border-left:4px solid var(--zh-border);
   border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}}
-p.zh.show{{display:block}}
 /* 列表项中文与 p.zh 同规格（用户反馈后补上） */
-li .zh{{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+li .zh{{background:var(--zh-bg);border-left:4px solid var(--zh-border);
   border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}}
-li .zh.show{{display:block}}
+/* 对照模式：译文默认全部显示；点击英文段可把该段译文临时隐藏（.hide） */
+body[data-mode="both"] p.zh,
+body[data-mode="both"] li .zh{{display:block}}
+body[data-mode="both"] .zh.hide{{display:none}}
 /* 行内标题的中文对照（紧跟英文之后，灰色小字） */
 .zh-inline{{color:#6b7280;font-weight:400;margin-left:8px}}
 
@@ -126,6 +128,8 @@ nav.pager a.center{{font-weight:700}}
 
 /* ---------- 显示模式（body[data-mode]） ---------- */
 body[data-mode="en"] .zh{{display:none !important}}
+/* 仅英文模式下，标题/图注旁的中文小字也一并隐藏 */
+body[data-mode="en"] .zh-inline{{display:none !important}}
 body[data-mode="zh"] .en{{display:none !important}}
 body[data-mode="zh"] .zh{{display:block !important}}
 
@@ -153,19 +157,19 @@ JS = """<script>
     document.body.dataset.mode=mode;
     modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
     modeBtn.title='当前：'+labels[mode]+'，点击切换';
-    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+    // 段落被手动隐藏的状态（.hide）在切走再切回时保留，不强制清除
   }
-  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  // 点击英文段：临时隐藏 / 恢复该段译文（仅 both 模式下有意义）
   document.addEventListener('click',function(e){
-    var en=e.target.closest('p.en');
+    var en=e.target.closest('p.en, span.en');
     if(!en)return;
     var zh=en.nextElementSibling;
     if(zh&&zh.classList.contains('zh')){
-      zh.classList.toggle('show');
+      zh.classList.toggle('hide');
     }else{
       // li 内的情形：.zh 在 li 内部
       var z=en.parentElement.querySelector(':scope > .zh');
-      if(z)z.classList.toggle('show');
+      if(z)z.classList.toggle('hide');
     }
   });
   // 🌐 模式循环
@@ -198,14 +202,14 @@ JS = """<script>
 
 # ---------------------------------------------------------------- 内容函数
 def P(en, zh):
-    """中英对照段落。en 为英文原文，zh 为中文译文（默认隐藏，点击展开）。"""
-    return (f'<p class="en" title="点击显示 / 隐藏中文">{en}</p>\n'
+    """中英对照段落。en 为英文原文，zh 为中文译文（对照模式默认显示，点击可临时隐藏）。"""
+    return (f'<p class="en" title="点击隐藏 / 恢复该段中文">{en}</p>\n'
             f'<p class="zh">{zh}</p>\n')
 
 
 def LI(en, zh):
     """中英对照列表项。"""
-    return (f'<li><span class="en" title="点击显示 / 隐藏中文">{en}</span>'
+    return (f'<li><span class="en" title="点击隐藏 / 恢复该段中文">{en}</span>'
             f'<div class="zh">{zh}</div></li>\n')
 
 
